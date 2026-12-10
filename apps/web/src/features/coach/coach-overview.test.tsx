@@ -68,6 +68,22 @@ it('shows the latest client, check-in and feedback tables alongside the existing
   expect(within(clients).getByRole('link', { name: 'View client Taylor' })).toHaveAttribute('href', '/coach/clients/one');
   expect(within(screen.getByRole('table', { name: 'Latest check-ins' })).getByText('Weekly review')).toBeInTheDocument();
   expect(within(screen.getByRole('table', { name: 'Latest messages' })).getByText('Training went well')).toBeInTheDocument();
-  expect(screen.getByRole('heading', { name: 'Needs your attention' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Up next' })).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Recent activity' })).toBeInTheDocument();
+});
+it('orders the up-next queue oldest first and filters it by work type', async () => {
+  vi.mocked(apiRequest).mockResolvedValue({ overview: { ...empty, pendingClients: 1, onboardingReviews: 1, checkinReviews: 7,
+    pendingClientItems: [{ id: 'rel', clientId: 'p', clientName: 'Pat Lee', requestedAt: '2026-09-18T10:00:00Z' }],
+    onboarding: [{ clientId: 'o', clientName: 'Olu', submittedAt: '2026-09-17T10:00:00Z' }],
+    checkinReviewItems: [{ id: 'c1', clientId: 'c', clientName: 'Casey', formName: 'Weekly review', submittedAt: '2026-09-19T10:00:00Z' }] } });
+  renderPage();
+  const queue = within(await screen.findByRole('region', { name: 'Up next' }));
+  const reviews = queue.getAllByRole('link', { name: /^Review / });
+  expect(reviews.map(link => link.getAttribute('aria-label'))).toEqual(['Review onboarding for Olu', 'Review access for Pat Lee', 'Review check-in from Casey']);
+  expect(queue.getByRole('link', { name: 'Review check-in from Casey' })).toHaveAttribute('href', '/coach/clients/c?tab=checkins');
+  expect(queue.getByRole('link', { name: /6 check-ins ready for review/ })).toHaveAttribute('href', '/coach/studio?tab=checkins');
+  fireEvent.click(queue.getByRole('button', { name: /Access/ }));
+  expect(queue.getByRole('button', { name: /Access/ })).toHaveAttribute('aria-pressed', 'true');
+  expect(queue.getAllByRole('link', { name: /^Review / }).map(link => link.getAttribute('aria-label'))).toEqual(['Review access for Pat Lee']);
+  expect(queue.queryByText(/check-ins ready for review/)).not.toBeInTheDocument();
 });

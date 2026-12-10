@@ -12,6 +12,15 @@ const paths: Record<string, string> = {
   '＋': 'M12 4v16M4 12h16',
   '⚙': 'M12 3v3M12 18v3M3 12h3M18 12h3M6 6l2 2M16 16l2 2M6 18l2-2M16 8l2-2M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0Z',
   '◇': 'm12 3 9 9-9 9-9-9 9-9ZM8 12h8',
+  inbox: 'M3 13h5l1.5 3h5L16 13h5M5 5h14l2 8v6H3v-6l2-8Z',
+  people: 'M15 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM3 20v-1.5A5.5 4.5 0 0 1 8.5 14h7a5.5 4.5 0 0 1 5.5 4.5V20M19 5.5a2.5 2.5 0 0 1 0 5M5 5.5a2.5 2.5 0 0 0 0 5',
+  plans: 'M8 4h8v3H8zM6 5H4v16h16V5h-2M8 12h8M8 16h5',
+  intake: 'M12 3v12M7 10l5 5 5-5M4 17v3h16v-3',
+  content: 'M4 5a2 2 0 0 1 2-2h12v15H6a2 2 0 0 0-2 2V5ZM4 20a2 2 0 0 0 2 1h12v-3M8 7h6',
+  revenue: 'M3 7h18v12H3zM3 11h18M7 15h3',
+  search: 'M16.5 16.5 21 21M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z',
+  bell: 'M6 16V11a6 6 0 1 1 12 0v5l2 2H4l2-2ZM10 21h4',
+  shield: 'M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3Z',
 };
 
 export function NavigationSymbol({ symbol }: { symbol: string }) {

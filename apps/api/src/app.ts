@@ -9,6 +9,7 @@ import { createIdentityRouter } from './modules/identity/router.js';
 import { createMvpRouter } from './modules/mvp/router.js';
 import { createFeedRouter } from './modules/mvp/feed.js';
 import { authenticate } from './modules/identity/auth.js';
+import { createTeamRouter } from './modules/identity/team.js';
 
 export async function createApp(environment: Environment): Promise<Express> {
   const app = express();
@@ -23,6 +24,7 @@ export async function createApp(environment: Environment): Promise<Express> {
   app.use('/api/v1/exercises', authenticate(environment), express.json({ limit: '12mb' }));
   if (identityStore instanceof PostgresIdentityStore) app.use('/api/v1/feed', createFeedRouter(environment, identityStore.pool));
   app.use(express.json({ limit: '1mb' }));
+  if (identityStore instanceof PostgresIdentityStore) app.use('/api/v1/coach/team', createTeamRouter(environment, identityStore.pool));
   app.use('/api/v1', createIdentityRouter(environment, identityStore));
   if (identityStore instanceof PostgresIdentityStore) app.use('/api/v1', createMvpRouter(environment, identityStore.pool));
 

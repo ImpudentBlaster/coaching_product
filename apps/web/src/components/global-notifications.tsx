@@ -19,7 +19,7 @@ export function GlobalNotifications() {
     update();
     return () => { observer.disconnect(); host.remove(); };
   }, [host]);
-  return createPortal(<Toaster position="top-right" expand visibleToasts={3} gap={12} closeButton theme="light"
+  return createPortal(<Toaster position="top-right" expand visibleToasts={3} gap={12} closeButton theme="dark"
     offset={{ top: 24, right: 24 }} mobileOffset={{ top: 80, left: 16, right: 16 }}
     containerAriaLabel="Notifications" toastOptions={{ closeButtonAriaLabel: 'Dismiss notification', classNames: { toast: 'app-toast', title: 'app-toast-title', description: 'app-toast-description', closeButton: 'app-toast-close' } }}/>, host);
 }

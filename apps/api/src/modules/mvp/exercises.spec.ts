@@ -33,7 +33,7 @@ describe.skipIf(!process.env.DATABASE_URL)('custom exercise PostgreSQL workflow'
   const app = express(); app.use(express.json({ limit: '12mb' })); app.use(createMvpRouter(environment, pool));
   beforeAll(async () => {
     await admin.query(`CREATE SCHEMA ${schema}`);
-    for (const file of ['001_identity_approvals.sql', '002_demo_mvp.sql', '010_program_exercise_days.sql', '009_custom_exercises.sql']) await pool.query(await readFile(new URL(`../../../db/migrations/${file}`, import.meta.url), 'utf8'));
+    for (const file of ['001_identity_approvals.sql', '015_coach_team.sql', '002_demo_mvp.sql', '010_program_exercise_days.sql', '009_custom_exercises.sql']) await pool.query(await readFile(new URL(`../../../db/migrations/${file}`, import.meta.url), 'utf8'));
     for (const [id, role] of [[coach, 'COACH'], [other, 'COACH'], [client, 'CLIENT'], [suspended, 'COACH']]) await pool.query("INSERT INTO users(id,email,password_hash,role,account_status) VALUES($1,$2,'unused-test-hash',$3,$4)", [id, `${id}@example.test`, role, id === suspended ? 'SUSPENDED' : 'APPROVED']);
     await pool.query("INSERT INTO coach_clients(coach_id,client_id,status) VALUES($1,$2,'APPROVED')", [coach, client]);
     for (let index = 0; index < 7; index++) await pool.query("INSERT INTO exercises(external_id,name,body_part,equipment,target,instructions) VALUES($1,$2,'waist','body weight','abs','[\"Move slowly\"]')", [index === 0 ? '0001' : `test-${index}`, `Public exercise ${index}`]);

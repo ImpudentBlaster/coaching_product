@@ -13,6 +13,7 @@ const environmentSchema = z.object({
   MAIL_FROM: z.string().email().optional(),
   DATABASE_URL: z.string().min(1),
   JWT_ACCESS_SECRET: z.string().min(32),
+  AI_SETTINGS_ENCRYPTION_KEY: z.preprocess(value => value === '' ? undefined : value, z.string().regex(/^[A-Za-z0-9_-]{43}$/, 'AI_SETTINGS_ENCRYPTION_KEY must be a base64url encoded 32-byte key').optional()),
   DEMO_MODE: z.stringbool().default(false),
   DEMO_ADMIN_EMAIL: z.string().email().optional(),
   DEMO_ADMIN_PASSWORD: z.string().min(12).optional(),

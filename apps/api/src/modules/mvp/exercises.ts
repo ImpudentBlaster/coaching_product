@@ -41,6 +41,7 @@ export function createExerciseRouter(pool: Pool): Router {
     try {
       await client.query('BEGIN');
       const ctx = await scope(client, request.auth!.userId);
+      ctx.actor = request.auth!.actorId ?? ctx.actor;
       const result = await work(client, ctx, request);
       await client.query('COMMIT');
       response.set('Cache-Control', 'private, no-store');
@@ -80,11 +81,11 @@ export function createExerciseRouter(pool: Pool): Router {
       try { gif = await normalizeExerciseGif(bytes); }
       catch (error) { throw new ExerciseError(400, error instanceof Error ? error.message : 'Invalid GIF.'); }
     }
-    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`exercises:${ctx.actor}`]);
-    const usage = (await client.query<{ count: string; bytes: string }>(`SELECT count(*)::text count,COALESCE(sum(octet_length(a.gif_bytes)),0)::text bytes FROM exercises e LEFT JOIN exercise_animations a ON a.exercise_id=e.external_id WHERE e.owner_coach_id=$1`, [ctx.actor])).rows[0]!;
+    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`exercises:${ctx.coach}`]);
+    const usage = (await client.query<{ count: string; bytes: string }>(`SELECT count(*)::text count,COALESCE(sum(octet_length(a.gif_bytes)),0)::text bytes FROM exercises e LEFT JOIN exercise_animations a ON a.exercise_id=e.external_id WHERE e.owner_coach_id=$1`, [ctx.coach])).rows[0]!;
     if (Number(usage.count) >= 1000 || Number(usage.bytes) + (gif?.length ?? 0) > 200 * 1024 * 1024) throw new ExerciseError(409, 'Your custom exercise limit has been reached (1,000 exercises or 200 MB of animations).');
     const id = randomUUID();
-    const row = (await client.query(`INSERT INTO exercises(external_id,name,body_part,equipment,target,secondary_muscles,instructions,gif_available,owner_coach_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING ${columns}`, [id, input.name, input.bodyPart, input.equipment, input.target, JSON.stringify(input.secondaryMuscles), JSON.stringify(input.instructions), Boolean(gif), ctx.actor])).rows[0] as unknown;
+    const row = (await client.query(`INSERT INTO exercises(external_id,name,body_part,equipment,target,secondary_muscles,instructions,gif_available,owner_coach_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING ${columns}`, [id, input.name, input.bodyPart, input.equipment, input.target, JSON.stringify(input.secondaryMuscles), JSON.stringify(input.instructions), Boolean(gif), ctx.coach])).rows[0] as unknown;
     if (gif) await client.query('INSERT INTO exercise_animations(exercise_id,gif_bytes) VALUES($1,$2)', [id, gif]);
     await client.query("INSERT INTO audit_events(actor_user_id,action,entity_type,entity_id) VALUES($1,'EXERCISE_CREATED','EXERCISE',$2)", [ctx.actor, id]);
     return { status: 201, body: { exercise: row } };

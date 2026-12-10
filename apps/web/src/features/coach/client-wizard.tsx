@@ -71,14 +71,17 @@ const empty: Setup = {
 export function ClientWizard({
   clientId,
   invitationId,
+  hidePersonalDetails = false,
   onClose,
   onSaved,
 }: {
   clientId?: string;
   invitationId?: string;
+  hidePersonalDetails?: boolean;
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
+  const personalDetailsHidden = hidePersonalDetails && Boolean(clientId || invitationId);
   const editing = !!(clientId || invitationId);
   const resource = invitationId ? `invitations/${invitationId}` : clientId;
   const [data, setData] = useState<Setup>(empty);
@@ -199,12 +202,12 @@ export function ClientWizard({
           body: JSON.stringify({ data, revision }),
         });
       else {
-        const result = await apiRequest<{ invitation: { token: string }; delivery?: { status: string } }>(
+        const result = await apiRequest<{ invitation: { token?: string }; delivery?: { status: string } }>(
           '/coach/client-setup',
           { method: 'POST', body: JSON.stringify(data) },
         );
         setLink(
-          `${window.location.origin}/register/client?invite=${encodeURIComponent(result.invitation.token)}`,
+          result.invitation.token ? `${window.location.origin}/register/client?invite=${encodeURIComponent(result.invitation.token)}` : '',
         );
         setMailStatus(result.delivery?.status === 'sent' ? 'Registration email sent to the client.' : result.delivery?.status === 'failed' ? 'The invitation was saved, but email delivery failed. Resend it from Invitations or share the link below.' : 'Email is not configured. Share the registration link below, or configure SMTP and resend it from Invitations.');
       }
@@ -297,7 +300,7 @@ export function ClientWizard({
               <p>
                 {editing
                   ? 'The client details and selected assignments have been saved.'
-                  : 'Share this private link with the client. They will choose their own password, then appear in your pending clients for approval.'}
+                  : hidePersonalDetails ? 'The invitation is saved. Registration access is managed by the workspace owner; client contact details remain private.' : 'Share this private link with the client. They will choose their own password, then appear in your pending clients for approval.'}
               </p>
               {link && (
                 <label>
@@ -362,7 +365,7 @@ export function ClientWizard({
                         }
                       />
                     </label>
-                    <label>
+                    {personalDetailsHidden ? <p>Client contact details and date of birth are private. Existing details will be preserved when you save.</p> : <><label>
                       Email
                       <input
                         type="email"
@@ -390,7 +393,7 @@ export function ClientWizard({
                           update({ phone: event.target.value })
                         }
                       />
-                    </label>
+                    </label></>}
                     <label>
                       Weight measurement
                       <SelectControl aria-label="Weight measurement"
@@ -735,11 +738,11 @@ export function ClientWizard({
                           {data.firstName} {data.lastName}
                         </dd>
                         <dt>Email</dt>
-                        <dd>{data.email}</dd>
+                        <dd>{personalDetailsHidden ? 'Private' : data.email}</dd>
                         <dt>Date of birth</dt>
-                        <dd>{data.birthDate ? formatDate(data.birthDate) : 'Not provided'}</dd>
+                        <dd>{personalDetailsHidden ? 'Private' : data.birthDate ? formatDate(data.birthDate) : 'Not provided'}</dd>
                         <dt>Phone</dt>
-                        <dd>{data.phone || 'Not provided'}</dd>
+                        <dd>{personalDetailsHidden ? 'Private' : data.phone || 'Not provided'}</dd>
                         <dt>Weight unit</dt>
                         <dd>{data.weightUnit}</dd>
                       </dl>

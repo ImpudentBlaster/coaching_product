@@ -7,7 +7,7 @@ import { GlobalNotifications } from './components/global-notifications';
 import './styles.css';
 import './ui/tokens.css';
 import './ui/primitives.css';
-import './ui/sidebar.css';
+import './ui/shell.css';
 
 const queryClient = new QueryClient();
 const root = document.getElementById('root');

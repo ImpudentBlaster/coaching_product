@@ -20,8 +20,16 @@ export function createCoachOverviewRouter(pool: Pool): Router {
         FROM onboarding_submissions o JOIN active_clients a ON a.client_id=o.client_id
         WHERE o.coach_id=$1 AND o.status='SUBMITTED'
       ), checkin_reviews AS (
-        SELECT s.id FROM checkin_submissions s JOIN active_clients a ON a.client_id=s.client_id
+        SELECT s.id,s.client_id,a.name,s.submitted_at,
+          COALESCE(to_jsonb(c)->'form_snapshot'->>'name','Check-in') form_name
+        FROM checkin_submissions s JOIN active_clients a ON a.client_id=s.client_id
+        LEFT JOIN checkin_assignments c ON c.id=s.assignment_id AND c.coach_id=$1
         WHERE s.coach_id=$1 AND s.status='SUBMITTED'
+      ), pending_clients AS (
+        SELECT cc.id,cc.client_id,COALESCE(cp.display_name,'Client') AS name,cc.created_at
+        FROM coach_clients cc JOIN users u ON u.id=cc.client_id
+        LEFT JOIN client_profiles cp ON cp.user_id=cc.client_id
+        WHERE cc.coach_id=$1 AND cc.status='PENDING_REVIEW' AND u.account_status='PENDING_REVIEW'
       ), due AS (
         SELECT c.id,c.client_id,a.name,c.due_date
         FROM checkin_assignments c JOIN active_clients a ON a.client_id=c.client_id
@@ -64,8 +72,7 @@ export function createCoachOverviewRouter(pool: Pool): Router {
       )
       SELECT json_build_object(
         'activeClients',(SELECT count(*)::int FROM active_clients),
-        'pendingClients',(SELECT count(*)::int FROM coach_clients cc JOIN users u ON u.id=cc.client_id
-          WHERE cc.coach_id=$1 AND cc.status='PENDING_REVIEW' AND u.account_status='PENDING_REVIEW'),
+        'pendingClients',(SELECT count(*)::int FROM pending_clients),
         'onboardingReviews',(SELECT count(*)::int FROM onboarding),
         'checkinReviews',(SELECT count(*)::int FROM checkin_reviews),
         'dueToday',(SELECT count(*)::int FROM due WHERE due_date=COALESCE($2::date,CURRENT_DATE)),
@@ -76,6 +83,10 @@ export function createCoachOverviewRouter(pool: Pool): Router {
         'latestMessages',COALESCE((SELECT json_agg(json_build_object('id',id,'clientId',client_id,'clientName',name,'author',author,'message',left(message,300),'context',context,'createdAt',created_at) ORDER BY created_at DESC,id) FROM latest_messages),'[]'::json),
         'onboarding',COALESCE((SELECT json_agg(json_build_object('clientId',client_id,'clientName',name,'submittedAt',submitted_at) ORDER BY submitted_at,client_id)
           FROM (SELECT * FROM onboarding ORDER BY submitted_at,client_id LIMIT 5) items),'[]'::json),
+        'pendingClientItems',COALESCE((SELECT json_agg(json_build_object('id',id,'clientId',client_id,'clientName',name,'requestedAt',created_at) ORDER BY created_at,id)
+          FROM (SELECT * FROM pending_clients ORDER BY created_at,id LIMIT 5) items),'[]'::json),
+        'checkinReviewItems',COALESCE((SELECT json_agg(json_build_object('id',id,'clientId',client_id,'clientName',name,'formName',form_name,'submittedAt',submitted_at) ORDER BY submitted_at,id)
+          FROM (SELECT * FROM checkin_reviews ORDER BY submitted_at,id LIMIT 5) items),'[]'::json),
         'dueCheckins',COALESCE((SELECT json_agg(json_build_object('id',id,'clientId',client_id,'clientName',name,'dueDate',due_date::text) ORDER BY due_date,id)
           FROM (SELECT * FROM due ORDER BY due_date,id LIMIT 5) items),'[]'::json),
         'activity',COALESCE((SELECT json_agg(json_build_object('id',id,'clientId',client_id,'clientName',name,'kind',kind,'title',title,'happenedAt',happened_at) ORDER BY happened_at DESC,id)

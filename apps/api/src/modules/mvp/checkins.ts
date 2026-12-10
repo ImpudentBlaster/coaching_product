@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { dateSchema, definitionSchema, dueDates, flagsFor, validateAnswers, type Answers, type Definition } from './checkin-model.js';
 import { normalizeCheckinPhoto, PostgresCheckinPhotoStorage } from './checkin-photo-storage.js';
 import { rateLimit } from 'express-rate-limit';
+import { redactCheckinPersonalAnswers } from '../identity/client-privacy.js';
 
 const photoStorage = new PostgresCheckinPhotoStorage();
 
@@ -73,7 +74,7 @@ function photoRoutes(router:Router,pool:Pool,coach:boolean) {
       let normalized:Buffer;
       try{normalized=await normalizeCheckinPhoto(body);}catch(error){throw new CheckinError(error instanceof Error?error.message:'Invalid photo',400);}
       const saved=await photoStorage.put(client,id,request.auth!.userId,normalized);
-      await log(client,request.auth!.userId,'CHECKIN_PHOTO_ADDED',id,0,{photoId:saved.id});
+      await log(client,(request.auth!.actorId ?? request.auth!.userId),'CHECKIN_PHOTO_ADDED',id,0,{photoId:saved.id});
       return saved;
     });
     response.status(201).json({photo});
@@ -85,7 +86,7 @@ function photoRoutes(router:Router,pool:Pool,coach:boolean) {
       const submitted=await client.query("SELECT id FROM checkin_submissions WHERE assignment_id=$1 AND status<>'DRAFT'",[id]);
       if(submitted.rowCount)throw new CheckinError('Photos are locked after submission');
       if(!await photoStorage.remove(client,id,photoId))throw new CheckinError('Photo not found',404);
-      await log(client,request.auth!.userId,'CHECKIN_PHOTO_REMOVED',id,0,{photoId});
+      await log(client,(request.auth!.actorId ?? request.auth!.userId),'CHECKIN_PHOTO_REMOVED',id,0,{photoId});
     });
     response.status(204).send();
   });
@@ -115,7 +116,7 @@ export function createCoachCheckins(pool: Pool): Router {
       const saved = id ? await client.query<Form>('UPDATE checkin_forms SET definition=$1,version=$2,is_default=$3,updated_at=now() WHERE id=$4 RETURNING id,version,definition,is_default "isDefault"',[JSON.stringify(input.definition),version,input.isDefault,id]) : await client.query<Form>('INSERT INTO checkin_forms(coach_id,definition,is_default) VALUES($1,$2,$3) RETURNING id,version,definition,is_default "isDefault"',[request.auth!.userId,JSON.stringify(input.definition),input.isDefault]);
       const row = saved.rows[0]!;
       await client.query('INSERT INTO checkin_form_versions(form_id,version,definition) VALUES($1,$2,$3)',[row.id,row.version,JSON.stringify(row.definition)]);
-      await audit(client,request.auth!.userId,'CHECKIN_FORM_SAVED',row.id,{version:row.version,isDefault:row.isDefault});
+      await audit(client,(request.auth!.actorId ?? request.auth!.userId),'CHECKIN_FORM_SAVED',row.id,{version:row.version,isDefault:row.isDefault});
       return row;
     });
     response.status(id ? 200 : 201).json({form});
@@ -136,7 +137,7 @@ export function createCoachCheckins(pool: Pool): Router {
           await reserveDate(client,request.auth!.userId,clientId,form.rows[0].id,date);
           const created = await client.query<{id:string}>('INSERT INTO checkin_assignments(coach_id,client_id,due_date,notes,form_id,form_version,form_snapshot,schedule_id,frequency) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id',[request.auth!.userId,clientId,date,input.notes,form.rows[0].id,form.rows[0].version,JSON.stringify(form.rows[0].definition),schedule,input.frequency]);
           ids.push(created.rows[0]!.id);
-          await log(client,request.auth!.userId,'CHECKIN_ASSIGNED',created.rows[0]!.id,0,{dueDate:date,formId:form.rows[0].id,formVersion:form.rows[0].version});
+          await log(client,(request.auth!.actorId ?? request.auth!.userId),'CHECKIN_ASSIGNED',created.rows[0]!.id,0,{dueDate:date,formId:form.rows[0].id,formVersion:form.rows[0].version});
         }
       }
       return ids;
@@ -154,7 +155,7 @@ export function createCoachCheckins(pool: Pool): Router {
       if(submitted.rowCount)throw new CheckinError('Submitted check-ins cannot be rescheduled');
       const updated=await client.query('UPDATE checkin_assignments SET due_date=$1 WHERE id=$2 AND due_date=$3 RETURNING id',[input.dueDate,id,input.previousDate]);
       if(!updated.rowCount)throw new CheckinError('The due date changed. Reload before rescheduling.');
-      await log(client,request.auth!.userId,'CHECKIN_RESCHEDULED',id,0,{previousDate:input.previousDate,dueDate:input.dueDate});
+      await log(client,(request.auth!.actorId ?? request.auth!.userId),'CHECKIN_RESCHEDULED',id,0,{previousDate:input.previousDate,dueDate:input.dueDate});
     });
     response.json({saved:true});
   });
@@ -163,17 +164,18 @@ export function createCoachCheckins(pool: Pool): Router {
     const input = z.object({ revision:z.number().int().nonnegative(), status:z.enum(['ON_TRACK','NEUTRAL','NEEDS_ATTENTION']), notes:z.string().trim().max(4000).default('') }).strict().parse(request.body);
     await tx(pool,async client => {
       await assignment(client,id,request.auth!.userId,true);
-      const saved = await client.query<Submission>("UPDATE checkin_submissions SET status='REVIEWED',review_status=$1,review_notes=$2,reviewed_at=now(),reviewed_by=$3,revision=revision+1,updated_at=now() WHERE assignment_id=$4 AND status IN ('SUBMITTED','REVIEWED') AND revision=$5 RETURNING *",[input.status,input.notes,request.auth!.userId,id,input.revision]);
+      const saved = await client.query<Submission>("UPDATE checkin_submissions SET status='REVIEWED',review_status=$1,review_notes=$2,reviewed_at=now(),reviewed_by=$3,revision=revision+1,updated_at=now() WHERE assignment_id=$4 AND status IN ('SUBMITTED','REVIEWED') AND revision=$5 RETURNING *",[input.status,input.notes,request.auth!.actorId ?? request.auth!.userId,id,input.revision]);
       if (!saved.rows[0]) throw new CheckinError('Check-in changed or has not been submitted. Reload before reviewing.');
-      await log(client,request.auth!.userId,'CHECKIN_REVIEWED',id,saved.rows[0].revision,{status:input.status,notes:input.notes});
+      await log(client,(request.auth!.actorId ?? request.auth!.userId),'CHECKIN_REVIEWED',id,saved.rows[0].revision,{status:input.status,notes:input.notes});
     });
     response.json({saved:true});
   });
   router.get('/:id/history',async (request,response) => {
     const id = z.string().uuid().parse(request.params.id);
     const history = await tx(pool,async client => {
-      await assignment(client,id,request.auth!.userId,true);
-      return (await client.query<{id:string;actorId:string;action:string;revision:number;snapshot:Record<string,unknown>;createdAt:string}>('SELECT id,actor_id "actorId",action,revision,snapshot,created_at "createdAt" FROM checkin_logs WHERE assignment_id=$1 ORDER BY created_at,id',[id])).rows;
+      const row = await assignment(client,id,request.auth!.userId,true);
+      const rows = (await client.query<{id:string;actorId:string;action:string;revision:number;snapshot:Record<string,unknown>;createdAt:string}>('SELECT id,actor_id "actorId",action,revision,snapshot,created_at "createdAt" FROM checkin_logs WHERE assignment_id=$1 ORDER BY created_at,id',[id])).rows;
+      return request.auth!.teamCoachId ? rows.map(entry => ({ ...entry, snapshot: redactCheckinPersonalAnswers(entry.snapshot, row.form_snapshot) })) : rows;
     });
     response.json({history});
   });
@@ -200,7 +202,7 @@ export function createClientCheckins(pool: Pool): Router {
       if(submit&&photos.length===0)throw new CheckinError('Upload at least one photo before submitting your check-in',400);
       const saved = await client.query<Submission>(`INSERT INTO checkin_submissions(assignment_id,coach_id,client_id,data,status,submitted_snapshot,submitted_at,flags) VALUES($1,$2,$3,$4,$5::record_status,$6,CASE WHEN $5='SUBMITTED' THEN now() ELSE NULL END,$7) ON CONFLICT(assignment_id) DO UPDATE SET data=excluded.data,status=excluded.status,submitted_snapshot=excluded.submitted_snapshot,submitted_at=excluded.submitted_at,flags=excluded.flags,revision=checkin_submissions.revision+1,updated_at=now() RETURNING *`,[id,row.coach_id,row.client_id,JSON.stringify(answers),submit?'SUBMITTED':'DRAFT',submit?JSON.stringify(answers):null,JSON.stringify(flags)]);
       if(submit)await client.query('UPDATE checkin_submissions SET submitted_photo_ids=$1 WHERE assignment_id=$2',[photos.map(photo=>photo.id),id]);
-      await log(client,request.auth!.userId,submit?'CHECKIN_SUBMITTED':'CHECKIN_DRAFT_SAVED',id,saved.rows[0]!.revision,{answers,status:submit?'SUBMITTED':'DRAFT',flags,...(submit?{photoIds:photos.map(photo=>photo.id)}:{})});
+      await log(client,(request.auth!.actorId ?? request.auth!.userId),submit?'CHECKIN_SUBMITTED':'CHECKIN_DRAFT_SAVED',id,saved.rows[0]!.revision,{answers,status:submit?'SUBMITTED':'DRAFT',flags,...(submit?{photoIds:photos.map(photo=>photo.id)}:{})});
       return {revision:saved.rows[0]!.revision,status:saved.rows[0]!.status};
     });
     response.json({submission:result});

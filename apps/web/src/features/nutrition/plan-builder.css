@@ -15,7 +15,7 @@
 .builder-toggle strong { font-size: 1rem; font-weight: 600; }
 .builder-toggle small { font-size: .8rem; color: var(--color-muted); line-height: 1.5; }
 .builder-chevron { flex-shrink: 0; font-size: 1.1rem; }
-.builder-summary-row:has([aria-expanded=true]) { background: #edf5ef; }
+.builder-summary-row:has([aria-expanded=true]) { background: var(--accent-soft); }
 .builder-section-content { display: grid; gap: var(--space-3); padding: var(--space-4); border-top: 1px solid var(--color-border); min-width: 0; }
 .builder-section-content > .secondary { justify-self: start; }
 .builder-meal { border-radius: var(--radius-control); }

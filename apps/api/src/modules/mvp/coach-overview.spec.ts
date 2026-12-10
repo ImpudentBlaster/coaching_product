@@ -20,7 +20,7 @@ describe.skipIf(!process.env.DATABASE_URL)('coach dashboard data',()=>{
   const coachToken=token(coach,'COACH');
   beforeAll(async()=>{
     await admin.query(`CREATE SCHEMA ${schema}`);
-    for(const file of ['001_identity_approvals.sql','002_demo_mvp.sql','007_client_setup.sql','011_coaching_packages.sql','012_client_package_assignment.sql'])await pool.query(await readFile(new URL(`../../../db/migrations/${file}`,import.meta.url),'utf8'));
+    for(const file of ['001_identity_approvals.sql', '015_coach_team.sql','002_demo_mvp.sql','007_client_setup.sql','011_coaching_packages.sql','012_client_package_assignment.sql'])await pool.query(await readFile(new URL(`../../../db/migrations/${file}`,import.meta.url),'utf8'));
     for(const id of [coach,other,client,foreign,suspended,pending]){
       const role=[coach,other].includes(id)?'COACH':'CLIENT';
       await pool.query("INSERT INTO users(id,email,password_hash,role,account_status) VALUES($1,$2,'unused-test-hash',$3,$4)",[id,`${id}@example.test`,role,id===suspended?'SUSPENDED':id===pending?'PENDING_REVIEW':'APPROVED']);
@@ -58,6 +58,10 @@ describe.skipIf(!process.env.DATABASE_URL)('coach dashboard data',()=>{
     expect(body.overview.latestMessages.map(item=>item.clientId)).toEqual([client,client]);
     expect(body.overview.latestMessages.map(item=>item.message)).toEqual(['Newest client update','My latest update']);
     expect(body.overview.dueCheckins.every(item=>item.clientId===client)).toBe(true);
+    const queue=response.body as {overview:{pendingClientItems:Array<{clientId:string;clientName:string}>;checkinReviewItems:Array<{clientId:string;formName:string}>}};
+    expect(queue.overview.pendingClientItems.map(item=>item.clientId)).toEqual([pending]);
+    expect(queue.overview.checkinReviewItems.map(item=>item.clientId)).toEqual([client]);
+    expect(queue.overview.checkinReviewItems[0]?.formName).toBe('Check-in');
     const nextDay=await request(app).get('/coach/dashboard?date=2026-09-21').set('Authorization',coachToken);
     expect((nextDay.body as {overview:unknown}).overview).toMatchObject({dueToday:1,overdue:2});
   });

@@ -27,6 +27,18 @@ it('separates supplement headings and deletes only the client assignment after c
   await waitFor(()=>expect(apiRequest).toHaveBeenCalledWith('/coach/clients/client/profile/plans/supplements/plan',{method:'DELETE'}));
 });
 function page(path='/coach/clients/client'){render(<MemoryRouter initialEntries={[path]}><Routes><Route path="/coach/clients/:clientId" element={<ClientProfilePage/>}/><Route path="/coach" element={<p>Client list</p>}/></Routes></MemoryRouter>);}
+it('shows coaching data to helpers with a notice instead of client contact details and age', async () => {
+  const auth = vi.mocked(useAuth)();
+  vi.mocked(useAuth).mockReturnValue({ ...auth, user: { ...auth.user!, teamCoachId: 'owner' } });
+  vi.mocked(apiRequest).mockResolvedValue({ profile: { ...profile, client: { ...profile.client, phone: 'PRIVATE_PHONE' } } });
+  page();
+  await screen.findByRole('heading', { name: 'Taylor Client' });
+  expect(screen.queryByText('taylor@example.test')).not.toBeInTheDocument();
+  expect(screen.queryByText('PRIVATE_PHONE')).not.toBeInTheDocument();
+  expect(screen.getByText('Contact and personal details are private.')).toBeInTheDocument();
+  expect(screen.getByText('72 kg')).toBeInTheDocument();
+  expect(screen.getByText('Private')).toBeInTheDocument();
+});
 it('renders a dedicated client identity and navigates tabs and back to clients',async()=>{
   vi.mocked(apiRequest).mockResolvedValue({profile});page();
   await screen.findByRole('heading',{name:'Taylor Client'});

@@ -30,7 +30,7 @@ describe.skipIf(!process.env.DATABASE_URL)('initial onboarding storage and autho
   app.use((_error:unknown,_req:express.Request,res:express.Response,_next:express.NextFunction)=>{void _next;res.status(500).json({message:_error instanceof Error?_error.message:'Transaction failed'});});
   beforeAll(async()=>{
     await admin.query(`CREATE SCHEMA ${schema}`);
-    for(const file of ['001_identity_approvals.sql','002_demo_mvp.sql'])await pool.query(await readFile(new URL(`../../../db/migrations/${file}`,import.meta.url),'utf8'));
+    for(const file of ['001_identity_approvals.sql', '015_coach_team.sql','002_demo_mvp.sql'])await pool.query(await readFile(new URL(`../../../db/migrations/${file}`,import.meta.url),'utf8'));
     for(const [id,role] of [[coach,'COACH'],[other,'COACH'],[client,'CLIENT'],[stranger,'CLIENT']])await pool.query("INSERT INTO users(id,email,password_hash,role,account_status) VALUES($1,$2,'unused-test-hash',$3,'APPROVED')",[id,`${id}@example.test`,role]);
     await pool.query("INSERT INTO coach_clients(coach_id,client_id,status) VALUES($1,$2,'APPROVED')",[coach,client]);
   });

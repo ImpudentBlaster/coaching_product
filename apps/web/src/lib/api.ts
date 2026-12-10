@@ -1,4 +1,6 @@
 export type User = {
+  teamCoachId?: string;
+  permissions?: string[];
   canSwitchBack?: boolean;
   id: string; email: string; role: 'PLATFORM_ADMIN' | 'COACH' | 'CLIENT';
   displayName: string; businessName: string | null;

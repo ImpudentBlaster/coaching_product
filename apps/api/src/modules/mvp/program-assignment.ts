@@ -22,13 +22,13 @@ export function createProgramAssignmentRouter(pool: Pool): Router {
       if (!owned.rowCount) return response.status(404).json({ message: 'Program not found' });
     }
     const result = await pool.query<{ id: string; name: string; email: string; assignmentId: string | null }>(`
-      SELECT u.id,COALESCE(cp.display_name,u.email) AS name,u.email,
+      SELECT u.id,COALESCE(cp.display_name,'Client') AS name,u.email,
         (SELECT pa.id FROM program_assignments pa WHERE pa.client_id=u.id AND pa.coach_id=$1 AND pa.program_id=$3 AND pa.active LIMIT 1) "assignmentId"
       FROM coach_clients cc JOIN users u ON u.id=cc.client_id
       LEFT JOIN client_profiles cp ON cp.user_id=u.id
       WHERE cc.coach_id=$1 AND cc.status='APPROVED' AND u.account_status='APPROVED' AND u.role='CLIENT'
-      AND ($2='' OR strpos(lower(COALESCE(cp.display_name,'')),lower($2))>0 OR strpos(lower(u.email),lower($2))>0)
-      ORDER BY lower(COALESCE(cp.display_name,u.email)),u.id LIMIT 51`, [request.auth!.userId, input.data.q, input.data.programId ?? null]);
+      AND ($2='' OR strpos(lower(COALESCE(cp.display_name,'')),lower($2))>0 OR ($4::boolean AND strpos(lower(u.email),lower($2))>0))
+      ORDER BY lower(COALESCE(cp.display_name,'Client')),u.id LIMIT 51`, [request.auth!.userId, input.data.q, input.data.programId ?? null, !request.auth!.teamCoachId]);
     return response.json({ items: result.rows.slice(0,50), hasMore: result.rows.length > 50 });
   });
   router.get('/:id/assignments', async (request: AuthenticatedRequest, response) => {
@@ -38,7 +38,7 @@ export function createProgramAssignmentRouter(pool: Pool): Router {
     const owned = await pool.query('SELECT id FROM programs WHERE id=$1 AND coach_id=$2', [id.data, request.auth!.userId]);
     if (!owned.rowCount) return response.status(404).json({ message: 'Program not found' });
     const result = await pool.query<{ id: string; clientId: string; name: string; email: string }>(`
-      SELECT pa.id,pa.client_id "clientId",COALESCE(cp.display_name,u.email) name,u.email
+      SELECT pa.id,pa.client_id "clientId",COALESCE(cp.display_name,'Client') name,u.email
       FROM program_assignments pa JOIN users u ON u.id=pa.client_id
       JOIN coach_clients cc ON cc.coach_id=pa.coach_id AND cc.client_id=pa.client_id AND cc.status='APPROVED'
       LEFT JOIN client_profiles cp ON cp.user_id=u.id
@@ -56,7 +56,7 @@ export function createProgramAssignmentRouter(pool: Pool): Router {
       if (!owned.rowCount) throw new AssignmentError(404, 'Program not found');
       const removed = await connection.query<{ client_id: string }>('UPDATE program_assignments SET active=false WHERE id=$1 AND program_id=$2 AND coach_id=$3 AND active RETURNING client_id', [input.data.assignmentId, input.data.id, request.auth!.userId]);
       if (!removed.rowCount) throw new AssignmentError(404, 'Assignment is no longer active. Refresh the assigned clients.');
-      await connection.query(`INSERT INTO audit_events(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'PROGRAM_UNASSIGNED','PROGRAM_ASSIGNMENT',$2,$3)`, [request.auth!.userId, input.data.assignmentId, { programId: input.data.id, clientId: removed.rows[0]!.client_id }]);
+      await connection.query(`INSERT INTO audit_events(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'PROGRAM_UNASSIGNED','PROGRAM_ASSIGNMENT',$2,$3)`, [(request.auth!.actorId ?? request.auth!.userId), input.data.assignmentId, { programId: input.data.id, clientId: removed.rows[0]!.client_id }]);
       await connection.query('COMMIT');
       return response.status(204).send();
     } catch (error) {
@@ -87,7 +87,7 @@ export function createProgramAssignmentRouter(pool: Pool): Router {
         await connection.query('UPDATE program_assignments SET active=false WHERE coach_id=$1 AND client_id=$2 AND active=true', [coachId, clientId]);
         const saved = await connection.query<{ id: string; clientId: string; assignedAt: string }>(`INSERT INTO program_assignments(coach_id,client_id,program_id,snapshot) VALUES($1,$2,$3,$4) RETURNING id,client_id "clientId",assigned_at "assignedAt"`, [coachId, clientId, id.data, snapshot]);
         const assignment = saved.rows[0]!;
-        await connection.query(`INSERT INTO audit_events(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'PROGRAM_ASSIGNED','PROGRAM_ASSIGNMENT',$2,$3)`, [coachId, assignment.id, { programId: id.data, clientId }]);
+        await connection.query(`INSERT INTO audit_events(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,'PROGRAM_ASSIGNED','PROGRAM_ASSIGNMENT',$2,$3)`, [request.auth!.actorId ?? coachId, assignment.id, { programId: id.data, clientId }]);
         assignments.push(assignment);
       }
       await connection.query('COMMIT');

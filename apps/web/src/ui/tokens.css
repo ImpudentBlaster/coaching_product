@@ -1,5 +1,50 @@
 :root {
-  /* The existing Forme palette and display face remain the theme. */
+  /* Forme dark workspace theme. Feature CSS references only the semantic
+     colour tokens below; never add literal colours outside this file. */
+  color-scheme: dark;
+
+  /* Canvas and layered surfaces, darkest to lightest. */
+  --bg: #0b0c0e;
+  --surface-rail: #101114;
+  --surface: #15171a;
+  --surface-2: #1b1e22;
+  --surface-3: #23272c;
+  --surface-feature: #1d1915;
+  --border: #272b30;
+  --border-strong: #4a5058;
+
+  /* Text. */
+  --text: #eceef0;
+  --text-secondary: #b4bac0;
+  --text-muted: #8a9198;
+
+  /* Restrained warm accent. --accent is a fill that carries --text;
+     --accent-text is the accent for text and icons on dark surfaces. */
+  --accent: #a85219;
+  --accent-hover: #964712;
+  --accent-text: #f0a468;
+  --accent-soft: #2a1f17;
+  --accent-border: #5b3a22;
+  --focus-ring: #f0a468;
+
+  /* Status colours stay distinct from the accent. */
+  --success: #23875a;
+  --success-text: #6fd6a2;
+  --success-soft: #142a20;
+  --success-border: #22543c;
+  --warning: #a8740f;
+  --warning-text: #f0c35e;
+  --warning-soft: #2a2312;
+  --warning-border: #5a4719;
+  --danger: #b3362f;
+  --danger-text: #ff8f86;
+  --danger-soft: #2e1716;
+  --danger-border: #5f2824;
+  --info: #2f6fd6;
+  --info-text: #8fb9ff;
+  --info-soft: #15203a;
+  --info-border: #284473;
+
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -12,21 +57,29 @@
   --space-16: 64px;
   --radius-control: 8px;
   --radius-card: 12px;
-  --radius-panel: 16px;
+  --radius-panel: 14px;
   --radius-pill: 999px;
   --control-height: 42px;
-  --color-primary: #087957;
-  --color-primary-hover: #056747;
-  --color-muted: #637169;
-  --color-border: #dde3d9;
-  --color-surface: #fff;
-  --color-surface-subtle: #f5f8f6;
-  --color-danger: #a32d25;
+  --rail-width: 68px;
+  --topbar-height: 56px;
+
+  /* Legacy names, kept as aliases so existing feature CSS follows the theme. */
+  --color-primary: var(--accent);
+  --color-primary-hover: var(--accent-hover);
+  --color-muted: var(--text-secondary);
+  --color-border: var(--border);
+  --color-surface: var(--surface);
+  --color-surface-subtle: var(--surface-2);
+  --color-danger: var(--danger-text);
+  --forme-ink: var(--text);
+  --forme-paper: var(--bg);
+  --forme-lime: var(--accent-soft);
+
   --font-helper: .75rem;
   --font-body: .875rem;
   --font-section: 1.25rem;
   --weight-label: 600;
   --weight-heading: 700;
-  --shadow-panel: 0 3px 5px #19352b03, 0 12px 30px #19352b05;
+  --shadow-panel: 0 1px 2px rgb(0 0 0 / .3), 0 8px 24px rgb(0 0 0 / .25);
   --transition-control: 150ms ease;
 }
