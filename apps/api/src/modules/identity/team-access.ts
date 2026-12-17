@@ -2,7 +2,7 @@ import type { Request, Response, NextFunction } from 'express';
 import type { Pool } from 'pg';
 import { protectHelperResponse } from './client-privacy.js';
 
-export const teamResources = ['dashboard', 'clients', 'invitations', 'nutrition', 'workouts', 'exercises', 'checkins', 'feedback', 'packages', 'subscriptions', 'feed'] as const;
+export const teamResources = ['dashboard', 'clients', 'invitations', 'nutrition', 'workouts', 'exercises', 'checkins', 'feedback', 'packages', 'subscriptions', 'feed', 'leads'] as const;
 export const teamPermissions = teamResources.flatMap(resource => ['read', 'write', 'delete'].map(action => `${resource}:${action}`));
 export const currentSubCoachPermissions = teamPermissions.concat('clients:assign');
 const previousTrainingPreset = teamPermissions.filter(permission => /^(nutrition|workouts|exercises):/.test(permission)).concat('clients:assign');
@@ -30,6 +30,7 @@ export function permissionFor(path: string, method: string): string | null {
   else if (/^\/coach\/checkins(\/|$)/.test(clean)) resource = 'checkins';
   else if (/^\/feedback(\/|$)/.test(clean)) resource = 'feedback';
   else if (/^\/coach\/packages(\/|$)/.test(clean)) resource = 'packages';
+  else if (/^\/coach\/(leads|lead-forms)(\/|$)/.test(clean)) resource = 'leads';
   else if (/^\/coach\/subscription(\/|$)/.test(clean)) resource = 'subscriptions';
   else if (/^\/feed(\/|$)/.test(clean)) resource = 'feed';
   return resource ? `${resource}:${['GET','HEAD'].includes(method) ? 'read' : method === 'DELETE' ? 'delete' : 'write'}` : null;
@@ -52,6 +53,10 @@ export async function resolveTeamAccess(pool: Pool, request: Request, response: 
   const body: unknown = request.body;
   if (permission === 'packages:write' && body && typeof body === 'object' && 'archived' in body && body.archived === true && !permissions.includes('packages:delete')) {
     response.status(403).json({ message: 'Package delete permission is required to archive a package.' }); return;
+  }
+  // Converting a lead issues a client invitation.
+  if (/^\/api\/v1\/coach\/leads\/[^/]+\/convert\/?$/.test(path) && !permissions.includes('invitations:write')) {
+    response.status(403).json({ message: 'Inviting a lead requires invitation write permission.' }); return;
   }
   // Client setup writes can change assignments and subscriptions together.
   if (/\/coach\/client-setup(?:\/|$)/.test(path) && !['GET','HEAD'].includes(request.method) && !['workouts:write','nutrition:write','subscriptions:write','checkins:write','packages:write'].every(value => permissions.includes(value))) {

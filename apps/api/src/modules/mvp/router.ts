@@ -14,6 +14,7 @@ import type { Environment } from '../../config/environment.js';
 import { authenticate, type AuthenticatedRequest } from '../identity/auth.js';
 import { createExerciseRouter } from './exercises.js';
 import { createAiInsightsRouter, createClientAiInsightsRouter } from './ai-insights.js';
+import { createLeadFormsRouter, createLeadsRouter, createPublicLeadFormRouter } from './leads.js';
 
 /* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-return -- pg query rows are validated or serialized at the HTTP boundary */
 
@@ -44,6 +45,9 @@ export function createMvpRouter(environment:Environment,pool:Pool):Router{const 
   router.use('/client/ai-insights',auth,role('CLIENT'),createClientAiInsightsRouter(pool,environment));
   router.use('/coach/client-setup',auth,role('COACH'),createClientSetupRouter(pool,environment));
   router.use('/coach/packages',auth,role('COACH'),createPackagesRouter(pool));
+  router.use('/public/lead-forms',createPublicLeadFormRouter(pool));
+  router.use('/coach/lead-forms',auth,role('COACH'),createLeadFormsRouter(pool));
+  router.use('/coach/leads',auth,role('COACH'),createLeadsRouter(pool,environment));
   router.use('/coach/checkins',auth,role('COACH'),createCoachCheckins(pool));
   router.use('/client/checkins',auth,role('CLIENT'),createClientCheckins(pool));
   router.use('/coach/nutrition-library',auth,role('COACH'),createNutritionCoachRouter(pool));
