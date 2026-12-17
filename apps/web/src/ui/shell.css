@@ -142,3 +142,7 @@ body { background: var(--bg); }
 @media (prefers-reduced-motion: reduce) {
   .rail-item, .jump-trigger { transition: none; }
 }
+
+/* Form values are primary text; labels use secondary text (styles.css). */
+input, textarea, select { color: var(--text); font-weight: 400; }
+input::placeholder, textarea::placeholder { color: var(--text-muted); opacity: 1; }

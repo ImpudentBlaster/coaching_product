@@ -94,3 +94,17 @@ async function refreshAccessToken(): Promise<Session> {
   accessToken = result.accessToken;
   return result;
 }
+
+export type LeadStatus = 'NEW' | 'CONTACTED' | 'QUALIFIED' | 'CONVERTED' | 'LOST';
+export type Lead = {
+  id: string; formId: string | null; formName: string | null; source: 'FORM' | 'MANUAL';
+  fullName: string; email: string; phone: string | null; goal: string; message: string;
+  status: LeadStatus; notes: string; invitationId: string | null;
+  statusChangedAt: string; createdAt: string; updatedAt: string;
+};
+export type LeadForm = {
+  id: string; publicId: string; name: string; headline: string; description: string;
+  askPhone: boolean; askGoal: boolean; confirmationMessage: string;
+  archivedAt: string | null; createdAt: string; updatedAt: string; leadCount: number; newCount: number;
+};
+export type PublicLeadForm = { headline: string; description: string; askPhone: boolean; askGoal: boolean; coachName: string; businessName: string | null };

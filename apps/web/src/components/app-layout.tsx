@@ -23,6 +23,7 @@ const coachNavigation: NavGroup[] = [
   ] },
   { id: 'people', label: 'People', icon: 'people', items: [
     { id: 'clients', label: 'Clients', to: '/coach?tab=clients', icon: '♙', permission: 'clients', mobile: true },
+    { id: 'leads', label: 'Leads', to: '/coach/leads', icon: 'intake', permission: 'leads' },
     { id: 'feed', label: 'Community feed', to: '/coach/feed', icon: '✦', permission: 'feed' },
     { id: 'team', label: 'Sub-coaches', to: '/coach/team', icon: '♙' },
   ] },
@@ -35,6 +36,7 @@ const coachNavigation: NavGroup[] = [
     { id: 'supplements', label: 'Supplements', to: '/coach/studio?tab=nutrition&section=supplements', icon: '▤', permission: 'nutrition' },
   ] },
   { id: 'intake', label: 'Intake', icon: 'intake', items: [
+    { id: 'lead-forms', label: 'Lead forms', to: '/coach/leads?tab=forms', icon: '▤', permission: 'leads' },
     { id: 'invitations', label: 'Invitations', to: '/coach?tab=invitations', icon: '＋', permission: 'invitations' },
   ] },
   { id: 'content', label: 'Content', icon: 'content', items: [

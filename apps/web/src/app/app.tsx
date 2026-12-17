@@ -17,6 +17,8 @@ import { CoachDashboard } from '../features/coach/coach-dashboard';
 import { CoachMvpPage } from '../features/coach/coach-mvp-page';
 import { ClientMvpPage } from '../features/client/client-mvp-page';
 import { CommunityFeed } from '../features/feed/community-feed';
+import { LeadsPage } from '../features/leads/leads-page';
+import { PublicLeadFormPage } from '../features/leads/public-lead-form';
 
 /* eslint-disable react-refresh/only-export-components -- route elements and router belong to one shell module */
 
@@ -26,7 +28,10 @@ function Home() {
   return <section className="hero"><div><p className="eyebrow">Coaching, thoughtfully managed</p><h1>A focused home for coaches and clients.</h1><p className="lede">Apply as a coach, get verified by the platform, and run your business from one secure workspace.</p><div className="hero-actions"><Link className="primary link-button" to="/register/coach">Apply as a coach</Link><Link className="secondary link-button" to="/login">Sign in</Link></div></div><div className="hero-panel card"><span className="pulse" /><p>Manual verification</p><strong>Every coach is reviewed before gaining access.</strong><div className="mini-row"><span>Coach application</span><b>Pending</b></div><div className="mini-row"><span>Admin review</span><b>Secure</b></div></div></section>;
 }
 
-export const router = createBrowserRouter([{ path: '/', element: <AuthProvider><AppLayout /></AuthProvider>, children: [
+export const router = createBrowserRouter([
+  // Public lead form: standalone, no session or app shell.
+  { path: '/f/:publicId', element: <PublicLeadFormPage /> },
+  { path: '/', element: <AuthProvider><AppLayout /></AuthProvider>, children: [
   { index: true, element: <Home /> },
   { path: 'login', element: <LoginPage /> },
   { path: 'register/coach', element: <CoachRegisterPage /> },
@@ -39,6 +44,7 @@ export const router = createBrowserRouter([{ path: '/', element: <AuthProvider><
   { path: 'coach/feed', element: <CommunityFeed /> },
   { path: 'coach/studio', element: <CoachMvpPage /> },
   { path: 'coach/packages', element: <PackagesPage /> },
+  { path: 'coach/leads', element: <LeadsPage /> },
   { path: 'client', element: <ClientLayout />, children: [{ element: <ClientOnboardingGate />, children: [
     { index: true, element: <ClientDashboard /> },
     { path: 'onboarding', element: <ClientOnboardingPage /> },
