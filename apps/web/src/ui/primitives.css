@@ -11,8 +11,8 @@ button { min-height: var(--control-height); border-radius: var(--radius-control)
 :is(.app-content, .editor-body) .workout-icon-action { padding: 0; }
 .primary { background: var(--color-primary); }
 .primary:hover { background: var(--color-primary-hover); box-shadow: none; }
-.secondary:hover { background: #eff4e7; }
-.danger:hover { background: #ffe9e6; border-color: #d8a29b; }
+.secondary:hover { background: var(--accent-soft); }
+.danger:hover { background: var(--danger-soft); border-color: var(--danger-border); }
 :is(button, a, input, select, textarea, summary):focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
 :is(button, input, select, textarea):disabled { opacity: .55; cursor: not-allowed; }
 input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=range]), select, textarea {
@@ -76,8 +76,8 @@ fieldset { border-radius: var(--radius-card); padding: var(--space-4); }
 .detail-view .workout-detail-exercises, .detail-view .program-workout-list { gap: var(--space-3); }
 .feed-layout, .dashboard-grid, .workbench-grid { gap: var(--space-6); }
 .feed-main { gap: var(--space-5); }
-.sidebar-link, .mobile-full-menu a, .feed-filters button { border-radius: var(--radius-control); }
-.sidebar-account button { width: var(--control-height); height: var(--control-height); padding: 0; }
+.mobile-full-menu a,.feed-filters button{ border-radius: var(--radius-control); }
+
 @media (max-width: 768px) {
   .collection-toolbar, .table-title { flex-wrap: wrap; }
   .collection-tools { width: 100%; justify-content: flex-start; }
@@ -94,4 +94,4 @@ fieldset { border-radius: var(--radius-card); padding: var(--space-4); }
   .collection-toolbar, .collection-pagination, .table-title { padding: var(--space-4); }
   .app-content .dashboard-head { align-items: flex-start; }
 }
-@media (prefers-reduced-motion: reduce) { button, .link-button, .sidebar-link, .action-card { transition: none; } }
+@media (prefers-reduced-motion: reduce) { button,.link-button,.action-card{ transition: none; } }

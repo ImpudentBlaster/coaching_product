@@ -10,18 +10,18 @@
 .meal-food-list > li { min-width: 0; padding: var(--space-4) 0; }
 .meal-food-list > li:first-child { padding-top: 0; }
 .meal-food-list > li:last-child { padding-bottom: 0; }
-.meal-food-list > li + li { border-top: 1px solid #e1e9e4; }
+.meal-food-list > li + li { border-top: 1px solid var(--border); }
 .meal-food-list h5 { margin: 0; font-size: 1rem; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
-.meal-food-quantity { margin: var(--space-2) 0; color: #637169; font-size: .85rem; line-height: 1.4; }
+.meal-food-quantity { margin: var(--space-2) 0; color: var(--text-secondary); font-size: .85rem; line-height: 1.4; }
 .day-entry-list { list-style: none; margin: 0; padding: 0; }
 .day-entry-list > li { min-width: 0; padding: var(--space-4) 0; }
 .day-entry-list > li:first-child { padding-top: 0; }
-.day-entry-list > li + li { border-top: 1px solid #e1e9e4; }
-.day-entry-meta { display: block; margin-top: var(--space-1); font-size: .85rem; color: #637169; font-weight: 400; }
-.day-meal-details summary { cursor: pointer; overflow-wrap: anywhere; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto) 12px; align-items: center; gap: var(--space-3); padding: var(--space-3); border: 1px solid #e1e9e4; border-radius: var(--radius-control); background: #f8faf7; list-style: none; }
+.day-entry-list > li + li { border-top: 1px solid var(--border); }
+.day-entry-meta { display: block; margin-top: var(--space-1); font-size: .85rem; color: var(--text-secondary); font-weight: 400; }
+.day-meal-details summary { cursor: pointer; overflow-wrap: anywhere; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto) 12px; align-items: center; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface-2); list-style: none; }
 .day-meal-details summary::-webkit-details-marker { display: none; }
 .day-meal-details summary::after { content: ''; grid-column: 3; grid-row: 1; width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); margin-right: var(--space-1); }
-.day-meal-details[open] > summary { background: #edf5ef; }
+.day-meal-details[open] > summary { background: var(--accent-soft); }
 .day-meal-details[open] > summary::after { transform: rotate(225deg); }
 .day-meal-details summary > span { min-width: 0; }
 .meal-details .day-meal-details summary .nutrition-totals { justify-content: flex-end; gap: var(--space-1) var(--space-2); font-size: .8rem; }

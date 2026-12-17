@@ -36,7 +36,7 @@ const childKinds = { meals: 'foods', days: 'meals', plans: 'days' } as const;
 
 
 
-export function NutritionStudio({ clients }: { clients: ClientRelationship[] }) {
+export function NutritionStudio({ clients, allowClientProfiles = true }: { clients: ClientRelationship[]; allowClientProfiles?: boolean }) {
 
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -96,7 +96,7 @@ export function NutritionStudio({ clients }: { clients: ClientRelationship[] }) 
 
     <nav className="nutrition-mobile-categories" aria-label="Nutrition categories">{(['plans', 'days', 'meals', 'foods', 'supplements'] as const).map(tab => <Link key={tab} aria-current={(section === 'supplements' ? 'supplements' : kind) === tab ? 'page' : undefined} className={(section === 'supplements' ? 'supplements' : kind) === tab ? 'primary' : 'secondary'} to={`/coach/studio?tab=nutrition&section=${tab}`}>{tab[0]!.toUpperCase() + tab.slice(1)}</Link>)}</nav>
 
-    {section === 'supplements' ? <SupplementStudio clients={clients}/> : <>
+    {section === 'supplements' ? <SupplementStudio clients={clients} allowClientProfiles={allowClientProfiles}/> : <>
     {deletingEntry&&<EditorDialog title={'Delete '+labels[deletingEntry.data.kind]+'?'} variant="confirmation" busy={!!removing} trackChanges={false} onClose={()=>setDeletingEntry(null)}>
       <p>Delete <strong>{deletingEntry.data.name}</strong> from your nutrition library? Existing client plans will be preserved.</p>
       <div className="workout-confirm-actions"><button type="button" className="secondary" disabled={!!removing} onClick={()=>setDeletingEntry(null)}>Cancel</button><button type="button" className="danger" disabled={!!removing} onClick={()=>void remove(deletingEntry)}>{removing?'Deleting…':'Delete '+labels[deletingEntry.data.kind]}</button></div>

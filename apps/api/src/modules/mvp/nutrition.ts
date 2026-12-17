@@ -60,7 +60,7 @@ export function createNutritionCoachRouter(pool: Pool): Router {
         WHERE nutrition_library.coach_id=$2 AND nutrition_library.archived_at IS NOT NULL
         RETURNING id,data,version,created_at "createdAt",updated_at "updatedAt"`,[id,coachId,JSON.stringify(food.data)]);
       if(added.rows[0]){
-        await audit(client,coachId,'NUTRITION_CATALOG_ADDED',id,{catalogId:food.id,fdcId:food.source.fdcId});
+        await audit(client,request.auth!.actorId ?? coachId,'NUTRITION_CATALOG_ADDED',id,{catalogId:food.id,fdcId:food.source.fdcId});
         return {entry:added.rows[0],added:true};
       }
       const existing=await client.query<Entry>('SELECT id,data,version,created_at "createdAt",updated_at "updatedAt" FROM nutrition_library WHERE id=$1 AND coach_id=$2 AND archived_at IS NULL',[id,coachId]);
@@ -122,7 +122,7 @@ export function createNutritionCoachRouter(pool: Pool): Router {
         const result = id ? await client.query<Entry>('UPDATE nutrition_library SET data=$1,version=version+1,updated_at=now() WHERE id=$2 AND coach_id=$3 AND kind=$4 AND version=$5 AND archived_at IS NULL RETURNING id,data,version,created_at "createdAt",updated_at "updatedAt"',[serialized,id,request.auth!.userId,input.kind,version.success?version.data.version:0]) : await client.query<Entry>('INSERT INTO nutrition_library(coach_id,kind,data) VALUES($1,$2,$3) RETURNING id,data,version,created_at "createdAt",updated_at "updatedAt"', [request.auth!.userId, input.kind, serialized]);
         if(!result.rows[0])throw new NutritionError('Entry changed or is unavailable. Reload the list and try again.');
         const saved = result.rows[0];
-        await audit(client, request.auth!.userId, id?'NUTRITION_UPDATED':'NUTRITION_CREATED', saved.id, { kind: input.kind });
+        await audit(client, (request.auth!.actorId ?? request.auth!.userId), id?'NUTRITION_UPDATED':'NUTRITION_CREATED', saved.id, { kind: input.kind });
         return saved;
       });
       return response.status(id?200:201).json({ entry });
@@ -137,7 +137,7 @@ export function createNutritionCoachRouter(pool: Pool): Router {
     if(!z.string().uuid().safeParse(request.params.id).success||!kinds.safeParse(request.params.kind).success)return response.status(400).json({message:'Invalid entry'});
     const removed=await transaction(pool,async client=>{
       const row=await client.query<{id:string}>('UPDATE nutrition_library SET archived_at=now(),updated_at=now() WHERE id=$1 AND coach_id=$2 AND kind=$3 AND archived_at IS NULL RETURNING id',[request.params.id,request.auth!.userId,request.params.kind]);
-      if(row.rows[0])await audit(client,request.auth!.userId,'NUTRITION_DELETED',row.rows[0].id,{});
+      if(row.rows[0])await audit(client,(request.auth!.actorId ?? request.auth!.userId),'NUTRITION_DELETED',row.rows[0].id,{});
       return Boolean(row.rowCount);
     });
     return removed?response.status(204).send():response.status(404).json({message:'Entry not found'});
@@ -156,7 +156,7 @@ export function createNutritionCoachRouter(pool: Pool): Router {
         if (!plan.rows[0]) throw new NutritionError('Plan not found.');
         await client.query('UPDATE nutrition_plan_assignments SET active=false WHERE client_id=$1 AND active=true', [parsed.data.clientId]);
         const result = await client.query<{ id: string }>('INSERT INTO nutrition_plan_assignments(coach_id,client_id,plan_id,snapshot) VALUES($1,$2,$3,$4) RETURNING id', [request.auth!.userId, parsed.data.clientId, plan.rows[0].id, JSON.stringify(plan.rows[0].data)]);
-        await audit(client, request.auth!.userId, 'NUTRITION_ASSIGNED', result.rows[0]!.id, { clientId: parsed.data.clientId, planId: plan.rows[0].id });
+        await audit(client, (request.auth!.actorId ?? request.auth!.userId), 'NUTRITION_ASSIGNED', result.rows[0]!.id, { clientId: parsed.data.clientId, planId: plan.rows[0].id });
         return result.rows[0];
       });
       return response.status(201).json({ assignment });
@@ -179,7 +179,7 @@ export function createNutritionCoachRouter(pool: Pool): Router {
         if (!plan.rows[0]) throw new NutritionError('Plan not found.');
         await client.query('UPDATE supplement_plan_assignments SET active=false WHERE client_id=$1 AND active=true', [parsed.data.clientId]);
         const result = await client.query<{ id: string }>('INSERT INTO supplement_plan_assignments(coach_id,client_id,plan_id,snapshot) VALUES($1,$2,$3,$4) RETURNING id', [request.auth!.userId, parsed.data.clientId, plan.rows[0].id, JSON.stringify(plan.rows[0].data)]);
-        await audit(client, request.auth!.userId, 'SUPPLEMENT_ASSIGNED', result.rows[0]!.id, { clientId: parsed.data.clientId, planId: plan.rows[0].id });
+        await audit(client, (request.auth!.actorId ?? request.auth!.userId), 'SUPPLEMENT_ASSIGNED', result.rows[0]!.id, { clientId: parsed.data.clientId, planId: plan.rows[0].id });
         return result.rows[0];
       });
       return response.status(201).json({ assignment });

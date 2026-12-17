@@ -1,7 +1,18 @@
 # Shared UI system
 
-`tokens.css` retains the existing palette and defines spacing, radius, control,
-type, border, shadow, and transition values. `primitives.css` owns shared geometry
+`tokens.css` owns the dark workspace palette (canvas, layered surfaces, text,
+warm accent, and status colours) plus spacing, radius, control, type, border,
+shadow, and transition values. Feature CSS uses only the semantic colour tokens
+(`--surface*`, `--text*`, `--border*`, `--accent*`, `--success|warning|danger|info*`);
+do not add literal colours elsewhere. `--accent` is a fill carrying `--text`;
+use `--accent-text` for accent-coloured text on dark surfaces. Legacy
+`--color-*` and `--forme-*` names are aliases kept for existing styles.
+
+`shell.css` owns the icon rail, flyouts, top bar, and mobile navigation.
+Navigation items in `components/app-layout.tsx` are keyed by stable ids; helper
+visibility comes from each item's `permission`, never from its label.
+
+`primitives.css` owns shared geometry
 and states and loads after feature styles. Feature CSS owns content layouts.
 
 Use `primary` for the main action, `secondary` for supporting actions, `danger`

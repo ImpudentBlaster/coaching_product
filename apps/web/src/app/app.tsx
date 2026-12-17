@@ -1,4 +1,5 @@
 import { ClientLayout } from '../features/client/client-layout';
+import { CoachTeam } from '../features/coach/coach-team';
 import { ClientProfilePage } from '../features/coach/client-profile-page';
 import { PackagesPage } from '../features/coach/packages-page';
 import { ClientOnboardingGate } from '../features/client/client-onboarding-gate';
@@ -33,6 +34,7 @@ export const router = createBrowserRouter([{ path: '/', element: <AuthProvider><
   { path: 'reset-password', element: <PasswordResetPage /> },
   { path: 'admin', element: <AdminDashboard /> },
   { path: 'coach', element: <CoachDashboard /> },
+  { path: 'coach/team', element: <CoachTeam /> },
   { path: 'coach/clients/:clientId', element: <ClientProfilePage /> },
   { path: 'coach/feed', element: <CommunityFeed /> },
   { path: 'coach/studio', element: <CoachMvpPage /> },

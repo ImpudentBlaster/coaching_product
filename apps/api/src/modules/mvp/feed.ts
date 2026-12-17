@@ -65,6 +65,7 @@ export function createFeedRouter(environment: Environment, pool: Pool): Router {
     try {
       await client.query('BEGIN');
       const ctx = await context(client, request.auth!.userId);
+      ctx.actor = request.auth!.actorId ?? ctx.actor;
       for (const value of Object.values(request.params)) if (!uuid.safeParse(value).success) throw new FeedError(400, 'Invalid resource ID.');
       const result = await work(client, ctx, request);
       await client.query('COMMIT');
@@ -84,7 +85,7 @@ export function createFeedRouter(environment: Environment, pool: Pool): Router {
   router.get('/posts', run(async (client, ctx, request) => {
     const query = z.object({ before: uuid.optional(), filter: z.enum(['all', 'mine', 'photos', 'files']).default('all') }).parse(request.query);
     const result = await client.query<{ id: string }>(`SELECT p.id,p.body,p.author_id "authorId",${authorName} "authorName",
-      (p.author_id=p.coach_id) "isCoach",p.created_at "createdAt",(p.author_id=$2 OR p.coach_id=$2) "canDelete",
+      (p.author_id=p.coach_id) "isCoach",p.created_at "createdAt",(p.author_id=$2 OR p.coach_id=$2 OR $5::boolean) "canDelete",
       (SELECT count(*)::int FROM feed_likes l WHERE l.post_id=p.id) "likeCount",
       EXISTS(SELECT 1 FROM feed_likes l WHERE l.post_id=p.id AND l.user_id=$2) liked,
       (SELECT count(*)::int FROM feed_comments c WHERE c.post_id=p.id) "commentCount",
@@ -92,7 +93,7 @@ export function createFeedRouter(environment: Environment, pool: Pool): Router {
       FROM feed_posts p ${authorJoins} WHERE p.coach_id=$1
       AND ($3::uuid IS NULL OR (p.created_at,p.id)<(SELECT created_at,id FROM feed_posts WHERE id=$3 AND coach_id=$1))
       AND ($4='all' OR ($4='mine' AND p.author_id=$2) OR ($4='photos' AND EXISTS(SELECT 1 FROM feed_attachments a WHERE a.post_id=p.id AND a.media_type='image/jpeg')) OR ($4='files' AND EXISTS(SELECT 1 FROM feed_attachments a WHERE a.post_id=p.id AND a.media_type='application/octet-stream')))
-      ORDER BY p.created_at DESC,p.id DESC LIMIT 21`, [ctx.coach, ctx.actor, query.before ?? null, query.filter]);
+      ORDER BY p.created_at DESC,p.id DESC LIMIT 21`, [ctx.coach, ctx.actor, query.before ?? null, query.filter, ctx.role === 'COACH']);
     const items = result.rows.slice(0, 20);
     const community = (await client.query<{ name: string }>('SELECT business_name name FROM coach_profiles WHERE user_id=$1', [ctx.coach])).rows[0]?.name ?? 'Your coaching community';
     return { body: { items, nextCursor: result.rows.length > 20 ? items.at(-1)!.id : null, community } };
@@ -129,10 +130,10 @@ export function createFeedRouter(environment: Environment, pool: Pool): Router {
     const id = String(request.params.id);
     await post(client, ctx, id);
     const { before } = z.object({ before: uuid.optional() }).parse(request.query);
-    const rows = (await client.query<{ id: string }>(`SELECT p.id,p.body,${authorName} "authorName",p.created_at "createdAt",(p.author_id=$2 OR $3=$2) "canDelete"
+    const rows = (await client.query<{ id: string }>(`SELECT p.id,p.body,${authorName} "authorName",p.created_at "createdAt",(p.author_id=$2 OR $3=$2 OR $5::boolean) "canDelete"
       FROM feed_comments p ${authorJoins} WHERE p.post_id=$1
       AND ($4::uuid IS NULL OR (p.created_at,p.id)<(SELECT created_at,id FROM feed_comments WHERE id=$4 AND post_id=$1))
-      ORDER BY p.created_at DESC,p.id DESC LIMIT 21`, [id, ctx.actor, ctx.coach, before ?? null])).rows;
+      ORDER BY p.created_at DESC,p.id DESC LIMIT 21`, [id, ctx.actor, ctx.coach, before ?? null, ctx.role === 'COACH'])).rows;
     return { body: { items: rows.slice(0, 20), nextCursor: rows.length > 20 ? rows[19]!.id : null } };
   }));
   router.post('/posts/:id/comments', run(async (client, ctx, request) => {
@@ -145,7 +146,7 @@ export function createFeedRouter(environment: Environment, pool: Pool): Router {
   }));
   router.delete('/posts/:id/comments/:commentId', run(async (client, ctx, request) => {
     await post(client, ctx, String(request.params.id));
-    const row = await client.query('DELETE FROM feed_comments WHERE id=$1 AND post_id=$2 AND (author_id=$3 OR $3=$4) RETURNING id', [request.params.commentId, request.params.id, ctx.actor, ctx.coach]);
+    const row = await client.query('DELETE FROM feed_comments WHERE id=$1 AND post_id=$2 AND (author_id=$3 OR $3=$4 OR $5) RETURNING id', [request.params.commentId, request.params.id, ctx.actor, ctx.coach, ctx.role === 'COACH']);
     if (!row.rowCount) throw new FeedError(404, 'Comment not found or cannot be removed.');
     await audit(client, ctx, 'FEED_COMMENT_DELETED', String(request.params.commentId));
     return { status: 204 };

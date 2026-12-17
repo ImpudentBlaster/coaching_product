@@ -49,8 +49,8 @@ export function createPackagesRouter(pool: Pool): Router {
        FROM client_setup s JOIN coach_clients cc ON cc.coach_id=s.coach_id AND cc.client_id=s.client_id
        JOIN client_profiles cp ON cp.user_id=s.client_id JOIN users u ON u.id=s.client_id
        WHERE s.package_id=$1 AND s.coach_id=$2 AND cc.status IN ('APPROVED','PENDING_REVIEW')
-       AND (strpos(lower(cp.display_name),lower($3))>0 OR strpos(lower(u.email::text),lower($3))>0)
-       ORDER BY lower(cp.display_name),s.client_id LIMIT 21 OFFSET $4`, [id, req.auth!.userId, query, offset]);
+       AND (strpos(lower(cp.display_name),lower($3))>0 OR ($5::boolean AND strpos(lower(u.email::text),lower($3))>0))
+       ORDER BY lower(cp.display_name),s.client_id LIMIT 21 OFFSET $4`, [id, req.auth!.userId, query, offset, !req.auth!.teamCoachId]);
     res.json({ items: result.rows.slice(0, 20), hasMore: result.rows.length > 20 });
   });
   router.post('/', async (req, res) => {
@@ -59,7 +59,7 @@ export function createPackagesRouter(pool: Pool): Router {
       await save(c, req.auth!.userId, data);
       const result = await c.query<{ id: string }>('INSERT INTO coaching_packages(coach_id,data) VALUES($1,$2) RETURNING id', [req.auth!.userId, JSON.stringify(data)]);
       const id = result.rows[0]!.id;
-      await c.query("INSERT INTO audit_events(actor_user_id,action,entity_type,entity_id) VALUES($1,'PACKAGE_CREATED','COACHING_PACKAGE',$2)", [req.auth!.userId, id]);
+      await c.query("INSERT INTO audit_events(actor_user_id,action,entity_type,entity_id) VALUES($1,'PACKAGE_CREATED','COACHING_PACKAGE',$2)", [(req.auth!.actorId ?? req.auth!.userId), id]);
       return { id };
     });
     res.status(201).json({ package: row });
@@ -73,7 +73,7 @@ export function createPackagesRouter(pool: Pool): Router {
       if (existing.rows[0].revision !== input.revision) return 409;
       if (!input.archived) await save(c, req.auth!.userId, input.data);
       await c.query('UPDATE coaching_packages SET data=$1,revision=revision+1,archived_at=CASE WHEN $2 THEN now() ELSE NULL END,updated_at=now() WHERE id=$3', [JSON.stringify(input.data), input.archived, id]);
-      await c.query("INSERT INTO audit_events(actor_user_id,action,entity_type,entity_id) VALUES($1,$2,'COACHING_PACKAGE',$3)", [req.auth!.userId, input.archived ? 'PACKAGE_ARCHIVED' : 'PACKAGE_UPDATED', id]);
+      await c.query("INSERT INTO audit_events(actor_user_id,action,entity_type,entity_id) VALUES($1,$2,'COACHING_PACKAGE',$3)", [(req.auth!.actorId ?? req.auth!.userId), input.archived ? 'PACKAGE_ARCHIVED' : 'PACKAGE_UPDATED', id]);
       return 200;
     });
     res.status(updated).json(updated === 200 ? { saved: true } : { message: updated === 404 ? 'Package not found' : 'Package changed. Reload before saving.' });

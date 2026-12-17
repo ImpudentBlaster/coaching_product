@@ -51,6 +51,17 @@ function mockLoad(edit = false, withPackage = false) {
     throw new Error('Unexpected endpoint');
   });
 }
+it('lets helpers edit coaching setup without displaying personal contact fields', async () => {
+  mockLoad(true);
+  render(<ClientWizard clientId="client" hidePersonalDetails onClose={vi.fn()} onSaved={vi.fn()} />);
+  await screen.findByLabelText('First name');
+  expect(screen.queryByLabelText('Email')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Phone')).not.toBeInTheDocument();
+  expect(screen.queryByDisplayValue('1990-01-01')).not.toBeInTheDocument();
+  expect(screen.getByText(/Existing details will be preserved/)).toBeInTheDocument();
+  fireEvent.submit(screen.getByRole('button', { name: 'Next' }).closest('form')!);
+  await screen.findByLabelText('Workout program');
+});
 it('blocks today as a birth date with specific feedback before sending setup', async () => {
   mockLoad(true);
   const original = vi.mocked(apiRequest).getMockImplementation()!;

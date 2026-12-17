@@ -50,6 +50,9 @@ export const clientSetupSchema = z
   })
   .strict();
 export type ClientSetup = z.infer<typeof clientSetupSchema>;
+const helperSetupUpdateSchema = clientSetupSchema.omit({ email: true, phone: true, birthDate: true }).extend({
+  email: z.unknown().optional(), phone: z.unknown().optional(), birthDate: z.unknown().optional(),
+});
 export class SetupError extends Error {
   constructor(
     message: string,
@@ -166,6 +169,7 @@ export async function applyClientSetup(
   clientId: string,
   data: ClientSetup,
   previous: ClientSetup | null = null,
+  actorId: string = coachId,
 ) {
   if (
     !(
@@ -268,7 +272,7 @@ export async function applyClientSetup(
         "INSERT INTO checkin_logs(assignment_id,actor_id,action,revision,snapshot) VALUES($1,$2,'CHECKIN_ASSIGNED',0,$3)",
         [
           id,
-          coachId,
+          actorId,
           JSON.stringify({
             dueDate: date,
             formId: form.id,
@@ -276,14 +280,14 @@ export async function applyClientSetup(
           }),
         ],
       );
-      await audit(c, coachId, 'CHECKIN_ASSIGNED', id);
+      await audit(c, actorId, 'CHECKIN_ASSIGNED', id);
     }
   }
   await c.query(
     'INSERT INTO client_setup(coach_id,client_id,data,package_id) VALUES($1,$2,$3,$4) ON CONFLICT(coach_id,client_id) DO UPDATE SET data=excluded.data,package_id=excluded.package_id,revision=client_setup.revision+1,updated_at=now()',
     [coachId, clientId, JSON.stringify(data), data.packageId ?? null],
   );
-  await audit(c, coachId, 'CLIENT_SETUP_SAVED', clientId);
+  await audit(c, actorId, 'CLIENT_SETUP_SAVED', clientId);
 }
 async function loadClient(c: PoolClient, coachId: string, clientId: string) {
   const row = (
@@ -377,7 +381,7 @@ export function createClientSetupRouter(pool: Pool, environment?: import('../../
           ],
         )
       ).rows[0]!;
-      await audit(c, req.auth!.userId, 'CLIENT_SETUP_INVITED', row.id);
+      await audit(c, (req.auth!.actorId ?? req.auth!.userId), 'CLIENT_SETUP_INVITED', row.id);
       return row;
     });
     const delivery = environment ? await new ClientMailer(environment).send(data.email, 'registration', token) : { status: 'not_configured' };
@@ -417,35 +421,36 @@ export function createClientSetupRouter(pool: Pool, environment?: import('../../
     const id = z.string().uuid().parse(req.params.id);
     const input = z
       .object({
-        data: clientSetupSchema,
+        data: req.auth!.teamCoachId ? helperSetupUpdateSchema : clientSetupSchema,
         revision: z.number().int().positive(),
       })
       .strict()
       .parse(req.body);
     await transaction(pool, async (c) => {
       const row = (
-        await c.query<{ setup_revision: number; setup: ClientSetup | null }>(
-          'SELECT setup_revision,setup FROM client_invitations WHERE id=$1 AND coach_id=$2 AND used_at IS NULL AND revoked_at IS NULL AND expires_at>now() FOR UPDATE',
+        await c.query<{ setup_revision: number; setup: ClientSetup | null; email: string }>(
+          'SELECT setup_revision,setup,email::text FROM client_invitations WHERE id=$1 AND coach_id=$2 AND used_at IS NULL AND revoked_at IS NULL AND expires_at>now() FOR UPDATE',
           [id, req.auth!.userId],
         )
       ).rows[0];
       if (!row) throw new SetupError('Pending invitation not found', 404);
       if (row.setup_revision !== input.revision)
         throw new SetupError('This invitation changed. Reload before saving.');
-      await validateSelections(c, req.auth!.userId, input.data, row.setup);
+      const data = clientSetupSchema.parse({ ...input.data, ...(req.auth!.teamCoachId ? { email: row.email, phone: row.setup?.phone ?? '', birthDate: row.setup?.birthDate ?? null } : {}) });
+      await validateSelections(c, req.auth!.userId, data, row.setup);
       if (
         (
           await c.query('SELECT id FROM users WHERE email=$1', [
-            input.data.email,
+            data.email,
           ])
         ).rowCount
       )
         throw new SetupError('This email already has an account.');
       await c.query(
         'UPDATE client_invitations SET email=$1,setup=$2,setup_revision=setup_revision+1 WHERE id=$3',
-        [input.data.email, JSON.stringify(input.data), id],
+        [data.email, JSON.stringify(data), id],
       );
-      await audit(c, req.auth!.userId, 'CLIENT_INVITATION_UPDATED', id);
+      await audit(c, (req.auth!.actorId ?? req.auth!.userId), 'CLIENT_INVITATION_UPDATED', id);
     });
     res.json({ saved: true });
   });
@@ -459,24 +464,26 @@ export function createClientSetupRouter(pool: Pool, environment?: import('../../
     const id = z.string().uuid().parse(req.params.id);
     const input = z
       .object({
-        data: clientSetupSchema,
+        data: req.auth!.teamCoachId ? helperSetupUpdateSchema : clientSetupSchema,
         revision: z.number().int().nonnegative(),
       })
       .strict()
       .parse(req.body);
     await transaction(pool, async (c) => {
       const previous = await loadClient(c, req.auth!.userId, id);
+      const data = clientSetupSchema.parse({ ...input.data, ...(req.auth!.teamCoachId ? { email: previous.data.email, phone: previous.data.phone, birthDate: previous.data.birthDate } : {}) });
       if (previous.revision !== input.revision)
         throw new SetupError('This client changed. Reload before saving.');
-      if (previous.data.email !== input.data.email)
+      if (previous.data.email !== data.email)
         throw new SetupError('Account email cannot be changed here.', 400);
-      await validateSelections(c, req.auth!.userId, input.data, previous.data);
+      await validateSelections(c, req.auth!.userId, data, previous.data);
       await applyClientSetup(
         c,
         req.auth!.userId,
         id,
-        input.data,
+        data,
         previous.data,
+        req.auth!.actorId ?? req.auth!.userId,
       );
     });
     res.json({ saved: true });

@@ -36,7 +36,7 @@ describe.skipIf(!process.env.DATABASE_URL)('community feed PostgreSQL authorizat
   const app = express(); app.use('/feed', createFeedRouter(env, pool));
   beforeAll(async () => {
     await admin.query(`CREATE SCHEMA ${schema}`);
-    for (const file of ['001_identity_approvals.sql', '008_community_feed.sql']) await pool.query(await readFile(new URL(`../../../db/migrations/${file}`, import.meta.url), 'utf8'));
+    for (const file of ['001_identity_approvals.sql', '015_coach_team.sql', '008_community_feed.sql']) await pool.query(await readFile(new URL(`../../../db/migrations/${file}`, import.meta.url), 'utf8'));
     for (const [id, role] of [[coach, 'COACH'], [other, 'COACH'], [client, 'CLIENT'], [peer, 'CLIENT'], [pending, 'CLIENT'], [administrator, 'PLATFORM_ADMIN']]) {
       await pool.query("INSERT INTO users(id,email,password_hash,role,account_status) VALUES($1,$2,'unused-test-hash',$3,'APPROVED')", [id, `${id}@example.test`, role]);
       if (role === 'COACH') await pool.query("INSERT INTO coach_profiles(user_id,display_name,business_name) VALUES($1,'Test coach','Test community')", [id]);

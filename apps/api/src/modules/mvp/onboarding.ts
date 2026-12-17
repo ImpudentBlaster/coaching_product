@@ -64,7 +64,7 @@ export function createClientOnboardingRouter(pool: Pool): Router {
           submitted_snapshot=excluded.submitted_snapshot,submitted_at=excluded.submitted_at,updated_at=now()
           WHERE onboarding_submissions.status='DRAFT' RETURNING ${columns}`,
           [coachId,req.auth!.userId,parsed.data,submit?'SUBMITTED':'DRAFT',submit?parsed.data:null])).rows[0];
-        if (row) await audit(client,req.auth!.userId,submit?'ONBOARDING_SUBMITTED':'ONBOARDING_DRAFT_SAVED',row.id);
+        if (row) await audit(client,(req.auth!.actorId ?? req.auth!.userId),submit?'ONBOARDING_SUBMITTED':'ONBOARDING_DRAFT_SAVED',row.id);
         return row;
       });
       return result ? res.json({onboarding:result}) : res.status(409).json({message:'Onboarding is already submitted or your coach relationship is no longer approved.'});
@@ -86,9 +86,9 @@ export function createCoachOnboardingRouter(pool: Pool): Router {
   router.post<{clientId:string}>('/review', async (req,res) => {
     const result = await transaction(pool, async client => {
       if (!await tenant(client,String(req.params.clientId),req.auth!.userId)) return null;
-      const row = (await client.query<Submission>(`UPDATE onboarding_submissions SET status='REVIEWED',reviewed_at=now(),reviewed_by_user_id=$1,updated_at=now()
-        WHERE coach_id=$1 AND client_id=$2 AND status='SUBMITTED' RETURNING ${columns}`,[req.auth!.userId,req.params.clientId])).rows[0];
-      if (row) await audit(client,req.auth!.userId,'ONBOARDING_REVIEWED',row.id);
+      const row = (await client.query<Submission>(`UPDATE onboarding_submissions SET status='REVIEWED',reviewed_at=now(),reviewed_by_user_id=$3,updated_at=now()
+        WHERE coach_id=$1 AND client_id=$2 AND status='SUBMITTED' RETURNING ${columns}`,[req.auth!.userId,req.params.clientId,req.auth!.actorId ?? req.auth!.userId])).rows[0];
+      if (row) await audit(client,(req.auth!.actorId ?? req.auth!.userId),'ONBOARDING_REVIEWED',row.id);
       return row;
     });
     return result ? res.json({onboarding:result}) : res.status(404).json({message:'Submitted onboarding not found'});

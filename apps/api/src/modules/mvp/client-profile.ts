@@ -42,7 +42,7 @@ export function createClientProfileRouter(pool: Pool): Router {
       const [table,column]=tables[kind];
       const removed=await c.query<{id:string}>(`UPDATE ${table} SET active=false WHERE coach_id=$1 AND client_id=$2 AND ${column}=$3 AND active RETURNING id`,[req.auth!.userId,clientId,planId]);
       if(!removed.rows[0]){await c.query('ROLLBACK');return res.status(409).json({message:'The assigned plan changed. Refresh the client profile before deleting.'});}
-      await c.query("INSERT INTO audit_events(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,$2,'CLIENT_PLAN_ASSIGNMENT',$3,$4)",[req.auth!.userId,kind.toUpperCase()+'_UNASSIGNED',removed.rows[0].id,JSON.stringify({clientId,planId})]);
+      await c.query("INSERT INTO audit_events(actor_user_id,action,entity_type,entity_id,metadata) VALUES($1,$2,'CLIENT_PLAN_ASSIGNMENT',$3,$4)",[(req.auth!.actorId ?? req.auth!.userId),kind.toUpperCase()+'_UNASSIGNED',removed.rows[0].id,JSON.stringify({clientId,planId})]);
       await c.query('COMMIT');return res.status(204).send();
     }catch(error){await c.query('ROLLBACK');throw error;}
     finally{c.release();}

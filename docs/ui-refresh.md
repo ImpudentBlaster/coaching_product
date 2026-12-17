@@ -31,3 +31,7 @@ These fixtures validate rendered presentation, not authenticated end-to-end beha
 ## Validation caveat
 
 Collection search has a pre-existing failure for mixed text/number children: searching for `Workout 21` fails in `collection.test.tsx`. The same test failure was reproduced against the committed collection implementation before this follow-up. Search behavior was left unchanged to preserve the visual-only scope.
+
+## Dark workspace (supersedes the palette above)
+
+The forest-green/paper palette has been replaced by a dark workspace theme, an icon-rail shell with labelled flyouts and a top bar, and a task-first coach dashboard. Scope, decisions and open items are recorded in `docs/kahunas-ui-adaptation-plan.md`; token and shell rules are in `apps/web/src/ui/README.md`.

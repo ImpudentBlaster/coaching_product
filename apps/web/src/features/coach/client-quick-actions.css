@@ -1,0 +1,5 @@
+.client-quick-actions{display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap;grid-column:1/-1;width:100%}
+.client-quick-actions .icon-button{padding:7px;min-width:34px;min-height:34px;color:var(--color-primary);border-color:transparent;background:transparent}
+.client-quick-actions svg{width:21px;height:21px}
+.guidance-form{display:grid;gap:22px}.guidance-form label{display:grid;gap:8px}.guidance-form small{color:var(--color-muted)}.guidance-form>button{justify-self:start}.guidance-form .guidance-toggle{display:flex;align-items:center}.guidance-toggle input{width:auto}
+.client-guidance-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}.client-guidance-grid .card{padding:24px}.client-guidance-grid p{white-space:pre-wrap;overflow-wrap:anywhere}.goal-countdown{display:flex;gap:10px;flex-wrap:wrap}.goal-countdown span{padding:12px;background:var(--color-surface-subtle);border:1px solid var(--color-border);border-radius:12px;text-align:center}.goal-countdown strong{display:block;font-size:24px}@media(max-width:800px){.client-guidance-grid{grid-template-columns:1fr}}

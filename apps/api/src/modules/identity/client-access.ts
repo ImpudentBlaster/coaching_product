@@ -21,7 +21,7 @@ export class ClientAccess {
   private async audit(c: PoolClient, actor: string, action: string, id: string) {
     await c.query("INSERT INTO audit_events(actor_user_id,action,entity_type,entity_id) VALUES($1,$2,'CLIENT',$3)", [actor, action, id]);
   }
-  async remove(coachId: string, clientId: string) {
+  async remove(coachId: string, clientId: string, actorId: string = coachId) {
     await this.tx(async c => {
       await this.client(c, coachId, clientId);
       await c.query("UPDATE coach_clients SET deleted_at=now(),status='SUSPENDED',updated_at=now() WHERE coach_id=$1 AND client_id=$2", [coachId, clientId]);
@@ -30,7 +30,7 @@ export class ClientAccess {
         await c.query('UPDATE refresh_sessions SET revoked_at=now() WHERE user_id=$1', [clientId]);
         await c.query('UPDATE password_reset_tokens SET used_at=now() WHERE user_id=$1 AND used_at IS NULL', [clientId]);
       }
-      await this.audit(c, coachId, 'CLIENT_DELETED', clientId);
+      await this.audit(c, actorId, 'CLIENT_DELETED', clientId);
     });
   }
   async reset(coachId: string, clientId: string) {
@@ -44,10 +44,10 @@ export class ClientAccess {
       return { email: row.email, token };
     });
   }
-  async resendRegistered(coachId: string, clientId: string) {
-    return this.tx(async c => { const row = await this.client(c, coachId, clientId); if (!['APPROVED','PENDING_REVIEW'].includes(row.status) || !['APPROVED','PENDING_REVIEW'].includes(row.account_status)) throw new ClientAccessError(409, 'Registration reminders are unavailable for this client.'); await this.audit(c, coachId, 'CLIENT_REGISTRATION_MAIL_REQUESTED', clientId); return { email: row.email }; });
+  async resendRegistered(coachId: string, clientId: string, actorId: string = coachId) {
+    return this.tx(async c => { const row = await this.client(c, coachId, clientId); if (!['APPROVED','PENDING_REVIEW'].includes(row.status) || !['APPROVED','PENDING_REVIEW'].includes(row.account_status)) throw new ClientAccessError(409, 'Registration reminders are unavailable for this client.'); await this.audit(c, actorId, 'CLIENT_REGISTRATION_MAIL_REQUESTED', clientId); return { email: row.email }; });
   }
-  async resendInvitation(coachId: string, invitationId: string) {
+  async resendInvitation(coachId: string, invitationId: string, actorId: string = coachId) {
     return this.tx(async c => {
       if (!(await c.query("SELECT id FROM users WHERE id=$1 AND role='COACH' AND account_status='APPROVED' FOR UPDATE", [coachId])).rowCount) throw new ClientAccessError(403, 'Coach approval is required.');
       const row = (await c.query<{ email: string }>(`SELECT email::text FROM client_invitations WHERE id=$1 AND coach_id=$2 AND used_at IS NULL AND revoked_at IS NULL FOR UPDATE`, [invitationId, coachId])).rows[0];
@@ -55,7 +55,7 @@ export class ClientAccess {
       if ((await c.query('SELECT 1 FROM users WHERE email=$1', [row.email])).rowCount) throw new ClientAccessError(409, 'This client is already registered.');
       const token = randomBytes(32).toString('base64url');
       await c.query("UPDATE client_invitations SET token_hash=$1,expires_at=now()+interval '7 days' WHERE id=$2", [tokenHash(token), invitationId]);
-      await this.audit(c, coachId, 'CLIENT_INVITATION_REISSUED', invitationId);
+      await this.audit(c, actorId, 'CLIENT_INVITATION_REISSUED', invitationId);
       return { email: row.email, token };
     });
   }

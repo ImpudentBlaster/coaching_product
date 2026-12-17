@@ -6,9 +6,10 @@ import type { Environment } from '../../config/environment.js';
 import { authenticate, issueAccessToken, requireRole, type AuthenticatedRequest } from './auth.js';
 import { DemoIdentityStore, toPublicUser } from './demo-store.js';
 import { PostgresIdentityStore } from './postgres-store.js';
-import type { ApprovalStatus } from './types.js';
+import type { ApprovalStatus, PublicUser } from './types.js';
 import { ClientAccess, ClientAccessError } from './client-access.js';
 import { ClientMailer } from './mailer.js';
+import { effectiveTeamPermissions } from './team-access.js';
 
 const coachRegistrationSchema = z.object({
   email: z.string().email(), password: z.string().min(12).max(128),
@@ -24,6 +25,17 @@ const profileSchema = z.object({ displayName: z.string().trim().min(2).max(100),
 type IdentityStore = DemoIdentityStore | PostgresIdentityStore;
 export function createIdentityRouter(environment: Environment, store: IdentityStore): Router {
   const router = Router();
+  async function sessionUser(user: PublicUser) {
+    const publicUser: PublicUser = { id: user.id, email: user.email, role: user.role, displayName: user.displayName, businessName: user.businessName, approvalStatus: user.approvalStatus, createdAt: user.createdAt };
+    if (!(store instanceof PostgresIdentityStore)) return publicUser;
+    const member = (await store.pool.query<{ coach_id: string; permissions: string[] }>('SELECT coach_id,permissions FROM coach_team_members WHERE user_id=$1', [user.id])).rows[0];
+    return member ? { ...publicUser, teamCoachId: member.coach_id, permissions: effectiveTeamPermissions(member.permissions) } : publicUser;
+  }
+  async function teamSessionAllowed(user: PublicUser) {
+    if (!(store instanceof PostgresIdentityStore)) return true;
+    const membership = (await store.pool.query<{ status: string; account_status: string }>('SELECT t.status,u.account_status FROM coach_team_members t JOIN users u ON u.id=t.coach_id WHERE t.user_id=$1', [user.id])).rows[0];
+    return !membership || (membership.status === 'ACTIVE' && membership.account_status === 'APPROVED' && user.approvalStatus === 'APPROVED');
+  }
   const mailer = new ClientMailer(environment);
   const clientAccess = store instanceof PostgresIdentityStore ? new ClientAccess(store.pool) : null;
   const jwtAuth = authenticate(environment, store instanceof PostgresIdentityStore ? store.pool : undefined);
@@ -32,7 +44,7 @@ export function createIdentityRouter(environment: Environment, store: IdentitySt
       void (async () => {
         const user = request.auth ? await store.findById(request.auth.userId) : undefined;
         if (!user) { response.status(401).json({ code: 'UNAUTHENTICATED', message: 'Authentication required' }); return; }
-        request.auth = { userId: user.id, role: user.role, approvalStatus: user.approvalStatus };
+        request.auth = { ...request.auth, userId: user.id, role: user.role, approvalStatus: user.approvalStatus };
         next();
       })().catch(next);
     });
@@ -56,15 +68,16 @@ export function createIdentityRouter(environment: Environment, store: IdentitySt
     if (!parsed.success) return response.status(401).json({ code: 'INVALID_CREDENTIALS', message: 'Invalid email or password' });
     const user = await store.findByEmail(parsed.data.email);
     if (!user || !(await argon2.verify(user.passwordHash, parsed.data.password))) return response.status(401).json({ code: 'INVALID_CREDENTIALS', message: 'Invalid email or password' });
+    if (!await teamSessionAllowed(user)) return response.status(403).json({ message: 'Your team access is inactive. Contact your coach.' });
     if (user.role === 'CLIENT' && ['SUSPENDED','REJECTED'].includes(user.approvalStatus)) return response.status(403).json({ message: 'This client account is no longer available. Contact your coach.' });
     const refresh = await store.createRefreshSession(user.id); setRefreshCookie(response, refresh.token, environment);
-    return response.json({ accessToken: issueAccessToken(environment, { ...user, sessionFamilyId: refresh.session.familyId }), user: toPublicUser(user) });
+    return response.json({ accessToken: issueAccessToken(environment, { ...user, sessionFamilyId: refresh.session.familyId }), user: await sessionUser(user) });
   });
 
   router.post('/auth/refresh', async (request, response) => {
     const token = getRefreshCookie(request);
     if (!token) return response.status(401).json({ code: 'UNAUTHENTICATED', message: 'Authentication required' });
-    try { const rotated = await store.rotateRefreshSession(token); setRefreshCookie(response, rotated.token, environment); return response.json({ accessToken: issueAccessToken(environment, { ...rotated.user, sessionFamilyId: 'familyId' in rotated ? String(rotated.familyId) : undefined }), user: { ...toPublicUser(rotated.user), canSwitchBack: clientAccess ? await clientAccess.canSwitchBack(rotated.token) : false } }); }
+    try { const rotated = await store.rotateRefreshSession(token); setRefreshCookie(response, rotated.token, environment); return response.json({ accessToken: issueAccessToken(environment, { ...rotated.user, sessionFamilyId: 'familyId' in rotated ? String(rotated.familyId) : undefined }), user: { ...await sessionUser(rotated.user), canSwitchBack: clientAccess ? await clientAccess.canSwitchBack(rotated.token) : false } }); }
     catch (error) {
       if (!(error instanceof Error) || !['INVALID_REFRESH', 'REFRESH_REUSE'].includes(error.message)) throw error;
       clearRefreshCookie(response, environment); return response.status(401).json({ code: 'UNAUTHENTICATED', message: 'Authentication required' });
@@ -107,14 +120,14 @@ export function createIdentityRouter(environment: Environment, store: IdentitySt
   router.get('/auth/me', auth, async (request: AuthenticatedRequest, response) => {
     const user = request.auth ? await store.findById(request.auth.userId) : undefined;
     if (!user) return response.status(401).json({ code: 'UNAUTHENTICATED', message: 'Authentication required' });
-    return response.json({ user: toPublicUser(user) });
+    return response.json({ user: await sessionUser(user) });
   });
 
   router.patch('/auth/me', auth, async (request: AuthenticatedRequest, response) => {
     const parsed = profileSchema.safeParse(request.body);
     if (!parsed.success) return response.status(400).json({ code: 'VALIDATION_ERROR', message: 'Check the submitted fields', details: parsed.error.flatten().fieldErrors });
     const user = await store.updateProfile(request.auth?.userId ?? '', parsed.data.displayName, parsed.data.businessName);
-    return response.json({ user });
+    return response.json({ user: await sessionUser(user) });
   });
 
   router.get('/admin/overview', auth, requireRole('PLATFORM_ADMIN'), async (_request, response) => response.json({ overview: await store.getAdminOverview() }));
@@ -148,7 +161,7 @@ export function createIdentityRouter(environment: Environment, store: IdentitySt
     const parsed = invitationSchema.safeParse(request.body);
     if (!parsed.success) return response.status(400).json({ code: 'VALIDATION_ERROR', message: 'Enter a valid client email' });
     try {
-      const invitation = await store.createClientInvitation(request.auth?.userId ?? '', parsed.data.email);
+      const invitation = await (store instanceof PostgresIdentityStore ? store.createClientInvitation(request.auth!.userId, parsed.data.email, request.auth!.actorId) : store.createClientInvitation(request.auth!.userId, parsed.data.email));
       const delivery = await mailer.send(parsed.data.email, 'registration', invitation.token);
       return response.status(201).json({ invitation, delivery });
     } catch (error) {
@@ -158,7 +171,7 @@ export function createIdentityRouter(environment: Environment, store: IdentitySt
   });
   router.get('/coach/invitations', auth, requireRole('COACH'), async (request: AuthenticatedRequest, response) => response.json({ invitations: await store.listInvitations(request.auth?.userId ?? '') }));
   router.delete('/coach/invitations/:invitationId', auth, requireRole('COACH'), async (request: AuthenticatedRequest, response) => {
-    try { const rawId=request.params.invitationId; const invitationId=typeof rawId==='string'?rawId:''; return response.json({ invitation: await store.revokeInvitation(request.auth?.userId ?? '', invitationId) }); }
+    try { const rawId=request.params.invitationId; const invitationId=typeof rawId==='string'?rawId:''; return response.json({ invitation: await (store instanceof PostgresIdentityStore ? store.revokeInvitation(request.auth!.userId, invitationId, request.auth!.actorId) : store.revokeInvitation(request.auth!.userId, invitationId)) }); }
     catch (error) { if (error instanceof Error && ['INVITATION_NOT_FOUND','INVALID_INVITATION_TRANSITION'].includes(error.message)) return response.status(409).json({ code: 'INVALID_INVITATION_TRANSITION', message: 'This invitation cannot be revoked' }); throw error; }
   });
 
@@ -183,7 +196,7 @@ export function createIdentityRouter(environment: Environment, store: IdentitySt
     if (!user) throw new Error('Coach not found after switch');
     setRefreshCookie(response, switched.token, environment);
     response.set('Cache-Control', 'no-store');
-    return response.json({ accessToken: issueAccessToken(environment, { ...user, sessionFamilyId: switched.familyId }), user: toPublicUser(user) });
+    return response.json({ accessToken: issueAccessToken(environment, { ...user, sessionFamilyId: switched.familyId }), user: await sessionUser(user) });
   });
   router.post('/auth/switch-client/:clientId', authLimiter, auth, requireRole('COACH'), async (request, response) => {
     if (!clientAccess) return response.status(503).json({ message: 'Client switching requires PostgreSQL mode.' });
@@ -197,7 +210,7 @@ export function createIdentityRouter(environment: Environment, store: IdentitySt
   });
   router.delete('/coach/clients/:clientId', auth, requireRole('COACH'), async (request, response) => {
     if (!clientAccess) return response.status(503).json({ message: 'Client deletion requires PostgreSQL mode.' });
-    await clientAccess.remove(request.auth!.userId, z.string().uuid().parse(request.params.clientId));
+    await clientAccess.remove(request.auth!.userId, z.string().uuid().parse(request.params.clientId), request.auth!.actorId ?? request.auth!.userId);
     return response.status(204).send();
   });
   router.post('/coach/clients/:clientId/password-reset', authLimiter, auth, requireRole('COACH'), async (request, response) => {
@@ -208,13 +221,13 @@ export function createIdentityRouter(environment: Environment, store: IdentitySt
   });
   router.post('/coach/clients/:clientId/registration-mail', authLimiter, auth, requireRole('COACH'), async (request, response) => {
     if (!clientAccess || !environment.SMTP_HOST || !environment.MAIL_FROM) return response.status(503).json({ message: 'Configure SMTP and MAIL_FROM before sending registration emails.' });
-    const client = await clientAccess.resendRegistered(request.auth!.userId, z.string().uuid().parse(request.params.clientId));
+    const client = await clientAccess.resendRegistered(request.auth!.userId, z.string().uuid().parse(request.params.clientId), request.auth!.actorId ?? request.auth!.userId);
     const delivery = await mailer.send(client.email, 'welcome');
     return response.status(delivery.status === 'sent' ? 200 : 502).json({ delivery, message: delivery.status === 'sent' ? 'Registration reminder sent.' : 'Email could not be sent. Please retry.' });
   });
   router.post('/coach/invitations/:invitationId/registration-mail', authLimiter, auth, requireRole('COACH'), async (request, response) => {
     if (!clientAccess || !environment.SMTP_HOST || !environment.MAIL_FROM) return response.status(503).json({ message: 'Configure SMTP and MAIL_FROM before sending registration emails.' });
-    const invitation = await clientAccess.resendInvitation(request.auth!.userId, z.string().uuid().parse(request.params.invitationId));
+    const invitation = await clientAccess.resendInvitation(request.auth!.userId, z.string().uuid().parse(request.params.invitationId), request.auth!.actorId ?? request.auth!.userId);
     const delivery = await mailer.send(invitation.email, 'registration', invitation.token);
     return response.status(delivery.status === 'sent' ? 200 : 502).json({ delivery, message: delivery.status === 'sent' ? 'Registration email sent. Earlier registration links are now invalid.' : 'Email could not be sent. Please retry.' });
   });
@@ -236,7 +249,7 @@ function clearRefreshCookie(response: Response, environment: Environment): void 
 async function transitionClient(request: AuthenticatedRequest, response: Response, store: IdentityStore, target: 'APPROVED' | 'REJECTED', reason: string | null) {
   try {
     const rawId = request.params.relationshipId; const relationshipId = typeof rawId === 'string' ? rawId : '';
-    return response.json({ relationship: await store.transitionClient({ relationshipId, coachId: request.auth?.userId ?? '', actorId: request.auth?.userId ?? '', target, reason }) });
+    return response.json({ relationship: await store.transitionClient({ relationshipId, coachId: request.auth?.userId ?? '', actorId: request.auth?.actorId ?? request.auth?.userId ?? '', target, reason }) });
   } catch (error) {
     if (error instanceof Error && error.message === 'CLIENT_NOT_FOUND') return response.status(404).json({ code: 'NOT_FOUND', message: 'Client not found' });
     if (error instanceof Error && error.message === 'INVALID_TRANSITION') return response.status(409).json({ code: 'INVALID_TRANSITION', message: 'This approval action is not allowed' });
@@ -249,7 +262,7 @@ async function transition(request: AuthenticatedRequest, response: Response, sto
   try {
     const rawCoachId = request.params.coachId;
     const coachId = typeof rawCoachId === 'string' ? rawCoachId : '';
-    const coach = await store.transitionCoach({ coachId, actorId: request.auth?.userId ?? '', target, reason });
+    const coach = await store.transitionCoach({ coachId, actorId: request.auth?.actorId ?? request.auth?.userId ?? '', target, reason });
     return response.json({ coach });
   } catch (error) {
     if (error instanceof Error && error.message === 'COACH_NOT_FOUND') return response.status(404).json({ code: 'NOT_FOUND', message: 'Coach not found' });

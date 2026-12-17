@@ -40,7 +40,7 @@
 .client-workout-details > summary { list-style: none; display: grid; grid-template-columns: 34px minmax(0, 1fr) 12px; align-items: center; gap: var(--space-3); padding: var(--space-4); cursor: pointer; background: var(--color-surface-subtle); }
 .client-workout-details > summary::-webkit-details-marker { display: none; }
 .client-workout-details > summary::after { content: ''; width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); }
-.client-workout-details[open] > summary { background: #edf5ef; }
+.client-workout-details[open] > summary { background: var(--accent-soft); }
 .client-workout-details[open] > summary::after { transform: rotate(225deg); }
 .coach-client-profile .client-plan-details .workout-detail-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); margin: var(--space-3) 0 0 80px; }
 @media (max-width: 650px) {
@@ -69,14 +69,14 @@
 .client-plan-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.25rem; }
 .client-plan-heading h2 { margin: 0; }
 .client-plan-actions { flex-wrap: wrap; }
-.client-plan-heading { padding-bottom: 1.25rem; border-bottom: 1px solid #e1e9e4; align-items: center; }
+.client-plan-heading { padding-bottom: 1.25rem; border-bottom: 1px solid var(--border); align-items: center; }
 .client-plan-heading h2 { font-size: 1.1rem; font-weight: 750; }
 .coach-client-profile .client-plan-actions .icon-button { width: 44px; height: 44px; min-height: 44px; padding: 11px; border: 0; border-radius: 12px; flex: 0 0 44px; }
 .coach-client-profile .client-plan-actions .icon-button svg { width: 22px; height: 22px; }
-.coach-client-profile .client-plan-actions .client-plan-edit { background: #edf5ff; color: #2780ed; }
-.coach-client-profile .client-plan-actions .client-plan-delete { background: #fff0f3; color: #ed3e61; }
-.coach-client-profile .client-plan-actions .client-plan-edit:hover { background: #dcecff; }
-.coach-client-profile .client-plan-actions .client-plan-delete:hover { background: #ffe0e8; }
+.coach-client-profile .client-plan-actions .client-plan-edit { background: var(--info-soft); color: var(--info-text); }
+.coach-client-profile .client-plan-actions .client-plan-delete { background: var(--surface-2); color: var(--danger-text); }
+.coach-client-profile .client-plan-actions .client-plan-edit:hover { background: var(--info-soft); }
+.coach-client-profile .client-plan-actions .client-plan-delete:hover { background: var(--danger-soft); }
 .client-supplement-plan .supplement-plan-title { display: none; }
 .client-assigned-plan-title { margin: 0 0 1rem; font-size: 1.15rem; }
 @media (max-width: 600px) { .client-plan-actions { width: 100%; } .client-plan-actions button { flex: 1 1 auto; } }

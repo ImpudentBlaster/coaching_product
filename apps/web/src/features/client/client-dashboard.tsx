@@ -7,6 +7,8 @@ import { DailyCheckins } from '../checkins/client-checkin';
 import type { Checkin } from '../checkins/checkin-types';
 import { NavigationSymbol } from '../../components/navigation-symbol';
 import './client-profile.css';
+import { ClientGuidance } from './client-guidance';
+import { ClientAiInsights } from './client-ai-insights';
 
 type HomeData = {
   assignment: ProgramAssignment | null;
@@ -44,6 +46,8 @@ export function ClientDashboard() {
   const weight = data.progress.find(entry => entry.body_weight !== null);
   return <section className="client-profile-home">
     {error && <p role="alert">{error}</p>}
+    <ClientGuidance />
+    <ClientAiInsights />
     <div className="client-overview-grid"><section className="card client-daily-panel"><div className="client-panel-heading"><div><p className="eyebrow">A moment for yourself</p><h2>Daily check-in</h2></div><Link to="/client/hub?tab=checkins">View all <span aria-hidden="true">↗</span></Link></div><p className="client-panel-description">Small reflections help your coach see the bigger picture.</p>{data.checkins.length ? <DailyCheckins checkins={data.checkins} onSaved={load} /> : <div className="client-checkin-empty"><span aria-hidden="true">✓</span><h3>You’re all caught up</h3><p>Your assigned check-ins will appear here. Until then, focus on your next small step.</p></div>}</section><aside className="client-today-rail"><section className="card client-next-step"><p className="eyebrow">Up next</p><span className="client-training-icon" aria-hidden="true"><NavigationSymbol symbol="◫" /></span><h2>{data.assignment?.snapshot.name ?? 'Your plan is taking shape'}</h2><p>{data.assignment ? `${data.assignment.snapshot.days.length} training days, built around you.` : 'Your coach will share your training plan here when it’s ready.'}</p><Link className="primary link-button" to={data.assignment ? '/client/hub?tab=program' : '/client/onboarding'}>{data.assignment ? 'View training plan' : 'View questionnaire'} <span aria-hidden="true">↗</span></Link></section><section className="card client-coach-note"><span className="eyebrow">Stay connected</span><h2>A little guidance goes a long way.</h2><p>{data.feedbackCount ? `${data.feedbackCount} messages in your coaching conversation.` : 'Share a win, ask a question, or let your coach know how you’re feeling.'}</p><Link to="/client/hub?tab=feedback">Open coach messages <span aria-hidden="true">→</span></Link></section></aside></div>
     <div className="client-essentials"><QuickLink symbol="◒" title="Nutrition" detail={data.nutrition ? 'Your daily targets are ready' : 'Build nourishing habits'} to="/client/hub?tab=nutrition" /><QuickLink symbol="↗" title="Your progress" detail={weight ? `Last recorded ${formatDate(weight.measurement_date)}` : 'Record your first measurements'} to="/client/hub?tab=progress" /><QuickLink symbol="◇" title="Membership" detail={String(data.subscription?.plan_name ?? 'Your coaching details')} to="/client/hub?tab=subscription" /></div>
   </section>;

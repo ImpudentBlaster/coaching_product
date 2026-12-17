@@ -63,7 +63,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
     beforeAll(async () => {
       await admin.query(`CREATE SCHEMA ${schema}`);
       for (const file of [
-        '001_identity_approvals.sql',
+        '001_identity_approvals.sql', '015_coach_team.sql',
         '002_demo_mvp.sql', '009_custom_exercises.sql', '010_program_exercise_days.sql',
         '003_nutrition_library.sql', '014_supplement_plans.sql',
  '006_library_management.sql',

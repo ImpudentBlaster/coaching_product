@@ -1,0 +1,38 @@
+.coach-team .dashboard-head { align-items: center; gap: var(--space-6); }
+.coach-team .dashboard-head .lede { max-width: 660px; margin-bottom: 0; }
+.coach-team .dashboard-head > button { flex-shrink: 0; }
+.coach-team .collection-table { min-width: 880px; }
+.coach-team .collection-table td:first-child { width: 22%; min-width: 180px; }
+.coach-team .collection-table td:nth-child(2) { width: 25%; min-width: 200px; }
+.coach-team .collection-table th:last-child { text-align: right; }
+.team-member { display: flex; align-items: center; gap: var(--space-3); }
+.team-member .avatar { flex: 0 0 var(--control-height); }
+.team-member strong { overflow-wrap: anywhere; font-weight: var(--weight-label); }
+.team-email { color: var(--color-muted); overflow-wrap: anywhere; }
+.team-access { display: grid; gap: var(--space-1); min-width: 200px; }
+.team-access strong { font-weight: var(--weight-label); }
+.team-access small { color: var(--color-muted); font-size: var(--font-helper); }
+.team-row-actions { display: flex; justify-content: flex-end; gap: var(--space-2); white-space: nowrap; }
+.team-editor { display: grid; gap: var(--space-6); }
+.team-editor-intro h3, .team-privacy h3 { margin: 0 0 var(--space-2); font-size: 1rem; font-weight: var(--weight-heading); }
+.team-editor-intro p, .team-privacy p { margin: 0; color: var(--color-muted); font-size: var(--font-body); line-height: 1.6; }
+.team-editor-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5); border: 0; padding: 0; margin: 0; }
+.team-editor-fields label { align-content: start; }
+.team-editor-fields input, .team-editor-fields select { margin: 0; }
+.team-editor-fields small { color: var(--color-muted); font-size: var(--font-helper); font-weight: 400; line-height: 1.5; }
+.team-privacy { display: flex; align-items: flex-start; gap: var(--space-3); background: var(--color-surface-subtle); border: 1px solid var(--color-border); padding: var(--space-4); border-radius: var(--radius-card); }
+.team-privacy-icon { display: flex; flex: 0 0 28px; color: var(--color-primary); }
+.team-privacy-icon svg { width: 24px; height: 24px; }
+.team-privacy p + p { margin-top: var(--space-2); }
+.team-session-note { margin: 0; color: var(--color-muted); font-size: var(--font-helper); line-height: 1.6; }
+.editor-dialog:has(.team-editor) { width: min(720px, calc(100vw - 32px)); }
+.editor-dialog:has(.team-editor) > header { border-radius: var(--radius-panel) var(--radius-panel) 0 0; }
+.editor-dialog:has(.team-editor) > .editor-footer { flex: 0 0 auto; padding: var(--space-4) var(--space-5); border-top: 1px solid var(--color-border); }
+.team-editor-actions { display: flex; justify-content: flex-end; gap: var(--space-3); width: 100%; }
+@media (max-width: 540px) {
+  .editor-dialog:has(.team-editor) { width: 100vw; }
+  .editor-dialog:has(.team-editor) > header { border-radius: 0; }
+  .team-editor-fields { grid-template-columns: minmax(0, 1fr); }
+  .coach-team .dashboard-head > button { width: 100%; }
+  .team-editor-actions > button { flex: 1; }
+}
